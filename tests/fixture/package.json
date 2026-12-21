@@ -1,0 +1,15 @@
+{
+  "name": "review-fixture",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "8.76.0",
+    "eslint": "10.17.0",
+    "typescript": "5.9.3",
+    "vue-eslint-parser": "10.5.1",
+    "vue-tsc": "3.4.4"
+  }
+}

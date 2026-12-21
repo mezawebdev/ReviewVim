@@ -1,0 +1,72 @@
+#!/bin/sh
+set -eu
+
+die() { printf 'rvim: %s\n' "$*" >&2; exit 2; }
+usage() {
+  cat <<'EOF'
+rvim [.] [--base REF] [--trust [--edit]] [--live | --snapshot] [--inline]
+
+Review the current Git branch from its merge base. "review" is an alias.
+  --base REF    Override branch.<branch>.reviewBase, review.base or origin/HEAD
+  --trust       Enable language servers and local validation for this session
+  --edit        Mount source files writable (requires --trust)
+  --live        Include tracked working-tree edits in the proposed pane
+  --snapshot    Always use exact commits, even on a clean branch
+  --inline      Start with a single pane
+  --demo        Open the local fixture created by make demo
+EOF
+}
+
+base='' mode=auto trust=0 edit=0 layout=side-by-side demo=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    .) ;;
+    --base) shift; [ -n "${1:-}" ] || die "--base needs a Git ref"; base=$1 ;;
+    --trust) trust=1 ;;
+    --edit) edit=1 ;;
+    --live|--snapshot)
+      [ "$mode" = auto ] || die "choose only one of --live or --snapshot"
+      mode=${1#--} ;;
+    --inline) layout=inline ;;
+    --demo) demo=1 ;;
+    *) die "expected a local checkout; see rvim --help" ;;
+  esac
+  shift
+done
+if [ "$edit" = 1 ] && [ "$trust" != 1 ]; then die "--edit requires --trust"; fi
+if [ "$demo" = 1 ]; then
+  script=$0
+  if [ -L "$script" ]; then script=$(readlink "$script"); fi
+  cd "$(dirname "$script")/../.demo" || die "run make demo in review.nvim first"
+  [ -d .git ] || die "fixture not ready"
+fi
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run inside a Git checkout, or try rvim --demo --trust"
+case "$root" in /|"$HOME"|*,*) die "unsupported workspace root: $root" ;; esac
+access=,readonly
+if [ "$edit" = 1 ]; then access=''; fi
+set -- --mount "type=bind,src=$root,dst=/workspace$access"
+if [ -f "$root/.git" ]; then
+  # A linked checkout's .git file contains a host path. Map only the shared
+  # Git metadata, never the sibling checkout or its source files.
+  common=$(git rev-parse --path-format=absolute --git-common-dir)
+  gitdir=$(git rev-parse --absolute-git-dir)
+  case "$common" in *,*) die "unsupported Git directory" ;; esac
+  case "$gitdir" in
+    "$common"/worktrees/*)
+      [ "${common##*/}" = .git ] || die "expected a standard linked worktree"
+      set -- "$@" --mount "type=bind,src=$common,dst=/metadata,readonly" \
+        -e "GIT_DIR=/metadata/worktrees/${gitdir##*/}" -e GIT_WORK_TREE=/workspace ;;
+    *) die "expected a standard checkout or linked worktree" ;;
+  esac
+elif [ "$edit" = 1 ]; then
+  set -- "$@" --mount "type=bind,src=$root/.git,dst=/workspace/.git,readonly"
+fi
+
+[ -t 0 ] && [ -t 1 ] || die "an interactive terminal is required"
+exec docker run --rm --init --pull=never -it --network none --cap-drop ALL \
+  --security-opt no-new-privileges "$@" -e "TERM=${TERM:-xterm-256color}" \
+  -e "REVIEW_NAME=${root##*/}" -e "REVIEW_BASE=$base" -e "REVIEW_MODE=$mode" \
+  -e "REVIEW_TRUST=$trust" -e "REVIEW_EDIT=$edit" -e "REVIEW_LAYOUT=$layout" \
+  review-nvim:local

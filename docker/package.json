@@ -1,0 +1,10 @@
+{
+  "name": "review-nvim-tools",
+  "private": true,
+  "dependencies": {
+    "@vtsls/language-server": "0.3.0",
+    "@vue/language-server": "3.4.4",
+    "@vue/typescript-plugin": "3.4.4",
+    "typescript": "5.9.3"
+  }
+}

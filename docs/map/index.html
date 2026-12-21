@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    Review.nvim • Project map
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0c1016;
+      color: #e9eef7;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      --green: #78e5bc;
+      --muted: #a3afc2;
+      --blue: #90baff;
+      --line: #394858;
+      --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    main {
+      max-width: 1140px;
+      margin: auto;
+      padding: 32px clamp(14px, 4vw, 56px) 38px;
+    }
+    header,
+    .row,
+    .bar,
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font: 700 24px var(--mono);
+      letter-spacing: -1.1px;
+      margin: 0;
+    }
+    h1 span,
+    .green,
+    b {
+      color: var(--green);
+    }
+    small,
+    code,
+    label,
+    .tag,
+    .node em,
+    footer {
+      font: 12px/1.5 var(--mono);
+    }
+    small,
+    footer,
+    p,
+    .muted {
+      color: var(--muted);
+    }
+    small,
+    .tag,
+    .node em {
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+    }
+    .tag {
+      color: var(--green);
+      border: 1px solid #33594e;
+      background: #132820;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+    }
+    h2 {
+      font-size: clamp(26px, 4vw, 38px);
+      line-height: 1.15;
+      letter-spacing: -1.4px;
+      margin: 28px 0 8px;
+    }
+    p {
+      margin: 0 0 20px;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: #171f2a;
+      border: 1px solid #2e3949;
+      padding: 8px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      text-align: left;
+    }
+    button:hover,
+    button:focus-visible {
+      border-color: var(--blue);
+    }
+    button[aria-pressed="true"] {
+      background: #16332d;
+      border-color: #4da789;
+      color: var(--green);
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 26px;
+    }
+    nav button {
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    nav small {
+      display: block;
+      font-size: 10px;
+      margin-bottom: 4px;
+    }
+    nav button[aria-pressed="true"] small {
+      color: var(--green);
+    }
+    .controls {
+      margin-bottom: 14px;
+    }
+    .controls button {
+      padding: 4px 9px;
+      font: 12px var(--mono);
+      margin-left: 6px;
+    }
+    .flow {
+      display: grid;
+      grid-template-columns: 1fr 38px 1fr 38px 1fr;
+    }
+    .node {
+      padding: 14px 16px;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #1a2330, #141b26);
+      min-width: 0;
+    }
+    .node em {
+      font-size: 10px;
+      color: #92baff;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .node strong {
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .node div {
+      font-size: 13px;
+      color: #b7c2d2;
+      margin-top: 4px;
+    }
+    .node code {
+      font-size: 13px;
+      color: #e8f3ff;
+    }
+    .arrow {
+      align-self: center;
+      background: #627389;
+      height: 1px;
+      position: relative;
+    }
+    .arrow:after,
+    .pipe:after {
+      content: "";
+      position: absolute;
+      right: 2px;
+      top: -4px;
+      width: 8px;
+      height: 8px;
+      transform: rotate(45deg);
+      border: solid #879bb4;
+      border-width: 1px 1px 0 0;
+    }
+    .pipe {
+      height: 31px;
+      width: 1px;
+      background: #627389;
+      position: relative;
+      margin-left: 84.5%;
+    }
+    .pipe:after {
+      top: auto;
+      bottom: 2px;
+      right: -4px;
+      transform: rotate(135deg);
+    }
+    .terminal {
+      border: 1px solid #415568;
+      border-radius: 11px;
+      overflow: hidden;
+      background: #10161f;
+      box-shadow: 0 12px 32px #0003;
+      font: 13px/1.7 var(--mono);
+    }
+    .bar {
+      background: #202c3a;
+      padding: 9px 16px;
+      line-height: 1.4;
+    }
+    .code {
+      display: grid;
+      grid-template-columns: 23% 38.5% 38.5%;
+    }
+    .pane {
+      border-right: 1px solid #304053;
+      padding: 12px 0 16px;
+      min-width: 0;
+      overflow: auto;
+    }
+    .pane:last-child {
+      border: none;
+    }
+    .pane small {
+      display: block;
+      font-size: 10px;
+      margin: 0 12px 10px;
+      letter-spacing: 1px;
+    }
+    .pane div {
+      padding: 1px 12px;
+      white-space: pre;
+      font-size: clamp(11px, 1.23vw, 13px);
+    }
+    .new {
+      background: #163831;
+      color: #9dfad5;
+    }
+    .old {
+      background: #40242e;
+      color: #ffa9b2;
+    }
+    .sel {
+      background: #25364b;
+      color: #bed7ff;
+    }
+    .yellow {
+      color: #f7cc8c;
+    }
+    .blue {
+      color: var(--blue);
+    }
+    .diagnosis {
+      padding: 8px 13px;
+      border-top: 1px solid #344357;
+      font-size: 12px;
+    }
+    .status {
+      background: #1e2a37;
+      font-size: 12px;
+      padding: 6px 14px;
+    }
+    .status b {
+      margin-right: 10px;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+    }
+    .split .node {
+      position: relative;
+    }
+    .split .node:before {
+      content: "";
+      display: block;
+      position: absolute;
+      left: 50%;
+      top: -25px;
+      height: 24px;
+      border-left: 1px solid #637c91;
+    }
+    .split {
+      margin-top: 24px;
+    }
+    .split .node:first-child em {
+      color: var(--green);
+    }
+    footer {
+      border-top: 1px solid #293646;
+      padding-top: 14px;
+      margin-top: 22px;
+      font-size: 11px;
+    }
+    .note {
+      margin-top: 16px;
+      color: #b5c2d5;
+      font-size: 14px;
+    }
+    .note b {
+      font-weight: 600;
+    }
+    .note code {
+      font-size: 13px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 735px) {
+      main {
+        padding-top: 18px;
+      }
+      nav {
+        grid-template-columns: 1fr 1fr;
+      }
+      .flow,
+      .split,
+      .code {
+        display: block;
+      }
+      .arrow {
+        height: 22px;
+        width: 1px;
+        left: 50%;
+      }
+      .arrow:after {
+        top: auto;
+        bottom: 2px;
+        right: -4px;
+        transform: rotate(135deg);
+      }
+      .pipe {
+        margin-left: 50%;
+        height: 22px;
+      }
+      .pane {
+        border: 0;
+        border-bottom: 1px solid #364254;
+        padding: 9px 0;
+      }
+      .pane div {
+        font-size: 12px;
+      }
+      .split .node + .node {
+        margin-top: 24px;
+      }
+      .controls button {
+        margin-left: 1px;
+      }
+      .bar {
+        font-size: 12px;
+      }
+      p {
+        font-size: 14px;
+      }
+    }
+    .boundary {
+      display: grid;
+      grid-template-columns: 1fr 32px 1.3fr 1fr;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .boundary > div:not(.link) {
+      padding: 12px 14px;
+      display: grid;
+      gap: 4px;
+    }
+    .boundary > div:nth-child(3) {
+      background: #12252a;
+      border: 1px dashed #5eae9b;
+      border-radius: 9px;
+    }
+    .boundary small {
+      font-size: 10px;
+      color: var(--green);
+    }
+    .boundary .outside small {
+      color: var(--muted);
+    }
+    .boundary .outside {
+      opacity: 0.87;
+      margin-left: 10px;
+      border-left: 1px solid #3d4e61;
+    }
+    .boundary span {
+      font-size: 12px;
+      color: #bdc7d5;
+    }
+    .link {
+      color: var(--green);
+      font-size: 22px;
+    }
+    @media (max-width: 735px) {
+      .boundary {
+        grid-template-columns: 1fr;
+      }
+      .link {
+        transform: rotate(90deg);
+        justify-self: center;
+      }
+      .boundary .outside {
+        margin: 10px 0 0;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1><span>▸</span> Review<span>.nvim</span></h1>
+      <small>Architecture / Project map</small>
+    </header>
+    <h2>Open a change, not a project.</h2>
+    <p>A terminal on macOS. An isolated editor in Docker. One review surface for branches and PRs.</p>
+    <div class="boundary">
+      <div>
+        <small>macOS · host</small><strong>Terminal → rvim / review</strong
+        ><span>Only the selected Git workspace is mounted.</span>
+      </div>
+      <div class="link">→</div>
+      <div>
+        <small>Docker · Linux</small><strong>Neovim + Lua + CodeDiff</strong
+        ><span>Parsers, language servers and checks run here.</span>
+      </div>
+      <div class="outside">
+        <small>Outside the container</small><strong>nvim → Personal LazyVim</strong
+        ><span>Separate config, plugins, cache and state.</span>
+      </div>
+    </div>
+    <nav aria-label="Project phases"></nav>
+    <div class="row controls">
+      <small id="section"></small>
+      <div id="choices">
+        <button id="clean">Clean checkout</button><button id="dirty">Tracked edits</button>
+      </div>
+      <span id="planned" class="tag">Planned</span>
+    </div>
+    <section aria-live="polite">
+      <div class="flow" id="path"></div>
+      <div class="pipe"></div>
+      <div class="terminal">
+        <div class="bar">
+          <span><b>REVIEW</b> &nbsp; <span id="repo"></span></span><span class="muted" id="mode"></span>
+        </div>
+        <div class="code">
+          <div class="pane">
+            <small>Changed files</small>
+            <div class="sel">M Price.vue</div>
+            <div><b>A</b> money.ts</div>
+            <div>M cart.ts</div>
+          </div>
+          <div class="pane">
+            <small>Original · merge base</small>
+            <div class="muted">17 &lt;script setup lang="ts"&gt;</div>
+            <div class="old">18 −const total = 12</div>
+            <div class="muted">19 &lt;/script&gt;</div>
+          </div>
+          <div class="pane">
+            <small id="right"></small>
+            <div class="muted">17 &lt;script setup lang="ts"&gt;</div>
+            <div class="new">18 +const total = price("12")</div>
+            <div class="muted">19 &lt;/script&gt;</div>
+          </div>
+        </div>
+        <div class="diagnosis" id="diagnosis"></div>
+        <div class="row status">
+          <span id="status"></span><span class="muted">]f file &nbsp; ]c hunk &nbsp; Space rs source</span>
+        </div>
+      </div>
+      <div class="split" id="detail"></div>
+      <div class="note" id="note"></div>
+    </section>
+    <footer>
+      <span>NVIM_APPNAME=review · Lua + Neovim 0.12</span
+      ><span>Illustrative session · Select a phase to explore</span>
+    </footer>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      phases = ["Local review", "Remote PRs", "Review intelligence", "Agent feedback"];
+    let phase = 0,
+      dirty = false;
+    function node(n) {
+      return (
+        '<div class="node"><em>' + n[0] + "</em><strong>" + n[1] + "</strong><div>" + n[2] + "</div></div>"
+      );
+    }
+    const nav = document.querySelector("nav");
+    phases.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.innerHTML = "<small>0" + (i + 1) + " / " + (i ? "Later" : "MVP") + "</small>" + p;
+      b.onclick = () => {
+        phase = i;
+        draw();
+      };
+      nav.append(b);
+    });
+    $("clean").onclick = () => {
+      dirty = false;
+      draw();
+    };
+    $("dirty").onclick = () => {
+      dirty = true;
+      draw();
+    };
+    function draw() {
+      const snap = !phase && dirty;
+      [...nav.children].forEach((b, i) => b.setAttribute("aria-pressed", i === phase));
+      $("choices").hidden = phase !== 0;
+      $("planned").hidden = !phase;
+      $("clean").setAttribute("aria-pressed", !dirty);
+      $("dirty").setAttribute("aria-pressed", dirty);
+      const paths = [
+        [
+          [
+            "01 · Local CLI",
+            "<code>rvim --base main</code>",
+            "Launch the pinned Docker image in the current repository.",
+          ],
+          [
+            "02 · Git",
+            "Resolve the merge base",
+            "Compare the common ancestor with HEAD, excluding target-only changes.",
+          ],
+          [
+            "03 · CodeDiff",
+            snap ? "Use committed snapshots" : "Open the working file",
+            snap
+              ? "Keep tracked edits out of the diff. Both panes show Git revisions."
+              : "The proposed pane is the actual file. Edits are visible immediately.",
+          ],
+        ],
+        [
+          ["01 · Entry", "<code>rvim 4821</code>", "Open from an ID, Azure URL or active PR dashboard."],
+          [
+            "02 · Azure adapter",
+            "Pin both revisions",
+            "Resolve source and target SHAs, then fetch missing objects.",
+          ],
+          [
+            "03 · Workspace",
+            "Isolate the checkout",
+            "Reuse a clean, detached worktree. Protect edits and check trust before setup.",
+          ],
+        ],
+        [
+          [
+            "01 · Review store",
+            "Load previous progress",
+            "Key state by repository, PR, revision and reviewed content.",
+          ],
+          ["02 · Git history", "Choose the range", "Full PR, changes since last review or a single commit."],
+          [
+            "03 · Baseline",
+            "Compare diagnostic identities",
+            "Match issues across both revisions, including unchanged files.",
+          ],
+        ],
+        [
+          [
+            "01 · Reviewer",
+            "Select code and explain",
+            "Capture path, range, instructions, PR and exact revision.",
+          ],
+          [
+            "02 · Agent adapter",
+            "Delegate in isolation",
+            "The coding agent works and pushes from its own checkout.",
+          ],
+          [
+            "03 · Revision watcher",
+            "Report the new SHA",
+            "Offer a safe refresh. Keep the current review available.",
+          ],
+        ],
+      ];
+      const details = [
+        [
+          [
+            "Inspect · Neovim",
+            snap ? "Committed text only" : "Vue + TypeScript",
+            snap
+              ? "Read the exact patch. Open the working file separately for navigation; local lines may differ."
+              : "Tree-sitter highlights both panes. In trusted sessions, vtsls and Vue Language Tools resolve symbols in the real file.",
+          ],
+          [
+            "Validate · Trusted workspace",
+            "ESLint + project type check",
+            "Run local tools asynchronously. Jump from a diagnostic or quickfix entry to its source.",
+          ],
+        ],
+        [
+          [
+            "Prepare · Trust required",
+            "Cache by workspace and lockfile",
+            "Install dependencies and generate project types only after approval.",
+          ],
+          [
+            "Validate · Background jobs",
+            "Surface checks as they finish",
+            "Keep local diagnostics and Azure pipeline results distinct.",
+          ],
+        ],
+        [
+          [
+            "Remember · Local state",
+            "Keep unchanged work reviewed",
+            "Invalidate affected files and hunks when their content changes.",
+          ],
+          [
+            "Decide · Azure DevOps",
+            "Discuss and vote",
+            "Read or reply to threads, resolve discussions, approve or request changes.",
+          ],
+        ],
+        [
+          [
+            "Continue · Reviewer",
+            "Stay on the current revision",
+            "Review other files while the agent works. Avoid switching dirty worktrees.",
+          ],
+          [
+            "Revisit · New revision",
+            "Return to incremental review",
+            "Re-run checks, inspect the delta and verify the requested change.",
+          ],
+        ],
+      ];
+      $("section").textContent = [
+        "Local branch → review session",
+        "Pull request → worktree",
+        "Saved progress → decision",
+        "Feedback → next revision",
+      ][phase];
+      $("path").innerHTML = paths[phase].map(node).join('<div class="arrow"></div>');
+      $("detail").innerHTML = details[phase].map(node).join("");
+      $("repo").textContent = (phase ? "#4821 · " : "") + "feat/pricing → main";
+      $("mode").textContent = snap ? "HEAD · snapshot" : "LIVE · working tree";
+      $("right").textContent = snap ? "Proposed · HEAD" : "Proposed · Price.vue";
+      $("diagnosis").innerHTML = snap
+        ? '<span class="yellow">Tracked edits preserved</span> · No language server on revision buffers.'
+        : [
+            '<span class="yellow">TS2345</span> &nbsp; Price.vue:18 &nbsp; Expected number, received string.',
+            '<span class="blue">Pipeline</span> &nbsp; Running tests · Type check failed',
+            '<span class="yellow">New issue</span> &nbsp; TS2345 · Price.vue:18 · 1 open thread',
+            '<span class="blue">Agent</span> &nbsp; Updated revision available · Inspect changes',
+          ][phase];
+      $("status").innerHTML =
+        "<b>" + ["LOCAL", "AZURE", "2 / 3 REVIEWED", "NEW REVISION"][phase] + "</b> 3 files &nbsp; +21 −8";
+      $("note").innerHTML = [
+        "<b>Trust boundary.</b> Read-only mount by default. Use <code>--trust</code> for project tooling and add <code>--edit</code> to write files. Runtime networking is off.",
+        "<b>One review per worktree.</b> Keep your normal checkout, the coding agent and other PRs independent.",
+        "<b>Count identities, not totals.</b> Three existing issues can disappear while three different ones appear.",
+        "<b>Close the loop.</b> Feedback carries a revision so the agent can detect stale context before editing.",
+      ][phase];
+    }
+    draw();
+  </script>
+</html>
