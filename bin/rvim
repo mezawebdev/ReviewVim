@@ -4,69 +4,115 @@ set -eu
 die() { printf 'rvim: %s\n' "$*" >&2; exit 2; }
 usage() {
   cat <<'EOF'
-rvim [.] [--base REF] [--trust [--edit]] [--live | --snapshot] [--inline]
+rvim [. | GITHUB_URL | OWNER/REPO#N | N] [--base REF] [--trust] [--live | --snapshot]
+      [--inline | --side-by-side] [--demo] [--clean]
+rvim --setup
+rvim --update
 
-Review the current Git branch from its merge base. "review" is an alias.
-  --base REF    Override branch.<branch>.reviewBase, review.base or origin/HEAD
+ReviewVim: audit a local branch, GitHub pull request or github.com/.../tree/... link.
+GitHub uses the host gh login and a separate checkout under ~/Worktrees.
+  --pr N        Review a PR from the current repository's GitHub origin
+  --branch NAME Review a branch from the current repository's GitHub origin
+  --base REF    Override the target (branch name for GitHub)
   --trust       Enable language servers and local validation for this session
-  --edit        Mount source files writable (requires --trust)
-  --live        Include tracked working-tree edits in the proposed pane
+  --live        Include tracked working-tree edits in the diff
   --snapshot    Always use exact commits, even on a clean branch
-  --inline      Start with a single pane
+  --inline      Show additions and deletions in one code pane (default)
+  --side-by-side  Show the original and proposed files in separate panes
   --demo        Open the local fixture created by make demo
+  --clean       Use only built-in ReviewVim defaults for this session
+  --setup       Manage personal plugins and servers online, without a checkout
+  --update      Install the latest stable ReviewVim release from its origin
 EOF
 }
 
-base='' mode=auto trust=0 edit=0 layout=side-by-side demo=0
+base='' mode=auto trust=0 layout='' demo=0 github='' branch='' target='' name='' expected=''
+script=$0
+if [ -L "$script" ]; then script=$(readlink "$script"); fi
+app=$(cd "$(dirname "$script")/.." && pwd -P)
+if [ "${1:-}" = --update ]; then
+  [ "$#" = 1 ] || die "--update must be used alone"
+  command -v python3 >/dev/null || die "updates need Python 3"
+  exec python3 -I "$app/libexec/update.py"
+fi
+
+export NVIM_APPNAME=rvim
+. "$app/libexec/site.sh"
+export REVIEW_RUNTIME="$app/nvim"
+unset REVIEW_SETUP REVIEW_DEMO REVIEW_CLEAN REVIEW_TRUST
+
+launch() {
+  command -v nvim >/dev/null || die "Neovim 0.12+ is required"
+  [ -f "$REVIEW_SITE/.ready" ] && [ -f "$REVIEW_SITE/lazy/lazy.nvim/lua/lazy/init.lua" ] ||
+    die "run make install in $app first"
+  exec nvim -n -i NONE -u "$REVIEW_RUNTIME/init.lua"
+}
+
+if [ "${1:-}" = --setup ]; then
+  [ "$#" = 1 ] || die "--setup must be used alone"
+  [ -t 0 ] && [ -t 1 ] || die "an interactive terminal is required"
+  profile=${XDG_CONFIG_HOME:-$HOME/.config}/rvim
+  mkdir -p "$profile/lua/config" "$profile/lua/plugins"
+  unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+  cd "$REVIEW_SITE" || die "run make install in $app first"
+  export REVIEW_SETUP=1
+  launch
+fi
+
+source_arg() {
+  [ -z "$github" ] || die "choose only one GitHub source"
+  github=$1
+}
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
     .) ;;
+    --pr|--branch)
+      flag=$1
+      shift
+      [ -n "${1:-}" ] || die "$flag needs a value"
+      case "$flag:$1" in
+        --branch:https://github.com/*|--branch:github.com/*|--pr:*) source_arg "$1" ;;
+        *) source_arg "branch:$1" ;;
+      esac ;;
+    https://github.com/*|github.com/*|*'#'*|[0-9]*) source_arg "$1" ;;
     --base) shift; [ -n "${1:-}" ] || die "--base needs a Git ref"; base=$1 ;;
     --trust) trust=1 ;;
-    --edit) edit=1 ;;
+    --edit) die "review sessions are read-only; use nvim to edit the checkout" ;;
     --live|--snapshot)
       [ "$mode" = auto ] || die "choose only one of --live or --snapshot"
       mode=${1#--} ;;
-    --inline) layout=inline ;;
+    --inline|--side-by-side)
+      [ -z "$layout" ] || die "choose only one of --inline or --side-by-side"
+      layout=${1#--} ;;
     --demo) demo=1 ;;
-    *) die "expected a local checkout; see rvim --help" ;;
+    --clean) export REVIEW_CLEAN=1 ;;
+    --update) die "--update must be used alone" ;;
+    *) die "expected a GitHub PR, branch link or local checkout; see rvim --help" ;;
   esac
   shift
 done
-if [ "$edit" = 1 ] && [ "$trust" != 1 ]; then die "--edit requires --trust"; fi
-if [ "$demo" = 1 ]; then
-  script=$0
-  if [ -L "$script" ]; then script=$(readlink "$script"); fi
-  cd "$(dirname "$script")/../.demo" || die "run make demo in review.nvim first"
+[ -t 0 ] && [ -t 1 ] || die "an interactive terminal is required"
+if [ -n "$github" ]; then
+  [ "$demo" = 0 ] || die "choose --demo or a GitHub source"
+  command -v gh >/dev/null || die "GitHub reviews need gh; install GitHub CLI and run gh auth login"
+  command -v python3 >/dev/null || die "GitHub reviews need Python 3"
+  info=$(python3 -I "$app/libexec/github.py" "$github" "$base") || exit 2
+  IFS="$(printf '\t')" read -r checkout name branch target base expected <<EOF
+$info
+EOF
+  [ -n "$expected" ] || die "incomplete GitHub checkout information"
+  unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+  cd "$checkout" || die "cannot open GitHub checkout"
+elif [ "$demo" = 1 ]; then
+  cd "$app/.demo" || die "run make demo in $app first"
   [ -d .git ] || die "fixture not ready"
+  export REVIEW_DEMO=1
 fi
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run inside a Git checkout, or try rvim --demo --trust"
-case "$root" in /|"$HOME"|*,*) die "unsupported workspace root: $root" ;; esac
-access=,readonly
-if [ "$edit" = 1 ]; then access=''; fi
-set -- --mount "type=bind,src=$root,dst=/workspace$access"
-if [ -f "$root/.git" ]; then
-  # A linked checkout's .git file contains a host path. Map only the shared
-  # Git metadata, never the sibling checkout or its source files.
-  common=$(git rev-parse --path-format=absolute --git-common-dir)
-  gitdir=$(git rev-parse --absolute-git-dir)
-  case "$common" in *,*) die "unsupported Git directory" ;; esac
-  case "$gitdir" in
-    "$common"/worktrees/*)
-      [ "${common##*/}" = .git ] || die "expected a standard linked worktree"
-      set -- "$@" --mount "type=bind,src=$common,dst=/metadata,readonly" \
-        -e "GIT_DIR=/metadata/worktrees/${gitdir##*/}" -e GIT_WORK_TREE=/workspace ;;
-    *) die "expected a standard checkout or linked worktree" ;;
-  esac
-elif [ "$edit" = 1 ]; then
-  set -- "$@" --mount "type=bind,src=$root/.git,dst=/workspace/.git,readonly"
-fi
-
-[ -t 0 ] && [ -t 1 ] || die "an interactive terminal is required"
-exec docker run --rm --init --pull=never -it --network none --cap-drop ALL \
-  --security-opt no-new-privileges "$@" -e "TERM=${TERM:-xterm-256color}" \
-  -e "REVIEW_NAME=${root##*/}" -e "REVIEW_BASE=$base" -e "REVIEW_MODE=$mode" \
-  -e "REVIEW_TRUST=$trust" -e "REVIEW_EDIT=$edit" -e "REVIEW_LAYOUT=$layout" \
-  review-nvim:local
+case "$root" in /|"$HOME") die "unsupported workspace root: $root" ;; esac
+cd "$root"
+export REVIEW_NAME="${name:-${root##*/}}" REVIEW_BASE="$base" REVIEW_MODE="$mode" REVIEW_LAYOUT="$layout"
+export REVIEW_BRANCH="$branch" REVIEW_TARGET="$target" REVIEW_EXPECTED_HEAD="$expected" REVIEW_TRUST="$trust"
+launch

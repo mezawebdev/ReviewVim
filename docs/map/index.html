@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
-    Review.nvim • Project map
+    ReviewVim • Project map
   </title>
   <style>
     * {
@@ -197,6 +197,18 @@
       box-shadow: 0 12px 32px #0003;
       font: 13px/1.7 var(--mono);
     }
+    #demo img:not([hidden]) {
+      display: block;
+      width: 100%;
+    }
+    #demo .controls {
+      margin-bottom: 0;
+    }
+    @media (min-width: 736px) {
+      #demo:not([hidden]) + .illustration {
+        display: none;
+      }
+    }
     .bar {
       background: #202c3a;
       padding: 9px 16px;
@@ -204,7 +216,7 @@
     }
     .code {
       display: grid;
-      grid-template-columns: 23% 38.5% 38.5%;
+      grid-template-columns: 23% 1fr;
     }
     .pane {
       border-right: 1px solid #304053;
@@ -301,6 +313,9 @@
       display: none !important;
     }
     @media (max-width: 735px) {
+      #demo {
+        display: none;
+      }
       main {
         padding-top: 18px;
       }
@@ -399,24 +414,24 @@
   </style>
   <main>
     <header>
-      <h1><span>▸</span> Review<span>.nvim</span></h1>
+      <h1><span>▸</span> Review<span>Vim</span></h1>
       <small>Architecture / Project map</small>
     </header>
     <h2>Open a change, not a project.</h2>
-    <p>A terminal on macOS. An isolated editor in Docker. One review surface for branches and PRs.</p>
+    <p>Review branches and PRs in a read-only LazyVim session. Choose your own plugins, keys and language servers.</p>
     <div class="boundary">
       <div>
-        <small>macOS · host</small><strong>Terminal → rvim / review</strong
-        ><span>Only the selected Git workspace is mounted.</span>
+        <small>macOS · terminal</small><strong>rvim / review</strong
+        ><span>Open a checkout or GitHub link with your optional ~/.config/rvim profile.</span>
       </div>
       <div class="link">→</div>
       <div>
-        <small>Docker · Linux</small><strong>Neovim + Lua + CodeDiff</strong
-        ><span>Parsers, language servers and checks run here.</span>
+        <small>Native Neovim</small><strong>LazyVim → ReviewVim → your profile</strong
+        ><span>ReviewVim adds inline diffs and read-only controls. Your settings load last.</span>
       </div>
       <div class="outside">
-        <small>Outside the container</small><strong>nvim → Personal LazyVim</strong
-        ><span>Separate config, plugins, cache and state.</span>
+        <small>For editing</small><strong>nvim → Personal LazyVim</strong
+        ><span>Uses ~/.config/nvim and its own plugins, cache and state.</span>
       </div>
     </div>
     <nav aria-label="Project phases"></nav>
@@ -430,46 +445,56 @@
     <section aria-live="polite">
       <div class="flow" id="path"></div>
       <div class="pipe"></div>
-      <div class="terminal">
+      <div id="demo" class="terminal">
+        <div class="bar controls">
+          <code id="demo-command">rvim --clean --demo --trust</code>
+          <div role="group" aria-label="Review profile">
+            <button id="stock" aria-pressed="true">Default</button>
+            <button id="custom" aria-pressed="false">Custom profile</button>
+          </div>
+        </div>
+        <img id="stock-shot" src="default.png" alt="Default Tokyo Night profile: explorer tabs, three changed files, the Price.vue diff and TypeScript diagnostics." />
+        <img id="custom-shot" hidden src="audit.png" alt="Same review with a personal VS Code theme, hidden files, custom tabs and statusline." />
+      </div>
+      <div class="terminal illustration">
         <div class="bar">
-          <span><b>REVIEW</b> &nbsp; <span id="repo"></span></span><span class="muted" id="mode"></span>
+          <span><b>AUDIT</b> &nbsp; <span id="repo"></span></span><span class="muted" id="mode"></span>
         </div>
         <div class="code">
           <div class="pane">
-            <small>Changed files</small>
-            <div class="sel">M Price.vue</div>
-            <div><b>A</b> money.ts</div>
-            <div>M cart.ts</div>
+            <small><b>All files</b> &nbsp; Changes (3)</small>
+            <div class="yellow">▾ src</div>
+            <div class="sel yellow">  M Price.vue</div>
+            <div>  <b>A cart.ts</b></div>
+            <div class="yellow">  M money.ts</div>
+            <div>  package.json</div>
+            <div>  tsconfig.json</div>
           </div>
           <div class="pane">
-            <small>Original · merge base</small>
-            <div class="muted">17 &lt;script setup lang="ts"&gt;</div>
-            <div class="old">18 −const total = 12</div>
-            <div class="muted">19 &lt;/script&gt;</div>
-          </div>
-          <div class="pane">
-            <small id="right"></small>
-            <div class="muted">17 &lt;script setup lang="ts"&gt;</div>
-            <div class="new">18 +const total = price("12")</div>
-            <div class="muted">19 &lt;/script&gt;</div>
+            <small id="diff-label"></small>
+            <div class="muted"> 1 &lt;script setup lang="ts"&gt;</div>
+            <div class="old">   − const total = price(12)</div>
+            <div class="new"> 4 + const total = price("12")</div>
+            <div class="new"> 5 + debugger</div>
+            <div class="muted"> 6 &lt;/script&gt;</div>
           </div>
         </div>
         <div class="diagnosis" id="diagnosis"></div>
         <div class="row status">
-          <span id="status"></span><span class="muted">]f file &nbsp; ]c hunk &nbsp; Space rs source</span>
+          <span id="status"></span><span class="muted">Tab file &nbsp; ]c hunk &nbsp; Space rs source</span>
         </div>
       </div>
       <div class="split" id="detail"></div>
       <div class="note" id="note"></div>
     </section>
     <footer>
-      <span>NVIM_APPNAME=review · Lua + Neovim 0.12</span
-      ><span>Illustrative session · Select a phase to explore</span>
+      <span>Update ReviewVim · rvim --update</span
+      ><span>Personal plugins and servers · rvim --setup</span>
     </footer>
   </main>
   <script>
     const $ = (id) => document.getElementById(id),
-      phases = ["Local review", "Remote PRs", "Review intelligence", "Agent feedback"];
+      phases = ["Local review", "GitHub PRs", "Review intelligence", "Agent feedback"];
     let phase = 0,
       dirty = false;
     function node(n) {
@@ -480,7 +505,7 @@
     const nav = document.querySelector("nav");
     phases.forEach((p, i) => {
       const b = document.createElement("button");
-      b.innerHTML = "<small>0" + (i + 1) + " / " + (i ? "Later" : "MVP") + "</small>" + p;
+      b.innerHTML = "<small>0" + (i + 1) + " / " + (i > 1 ? "Later" : "Available") + "</small>" + p;
       b.onclick = () => {
         phase = i;
         draw();
@@ -495,11 +520,22 @@
       dirty = true;
       draw();
     };
+    const profiles = ["stock", "custom"];
+    for (const profile of profiles) {
+      $(profile).onclick = () => {
+        for (const id of profiles) {
+          $(id).setAttribute("aria-pressed", id === profile);
+          $(id + "-shot").hidden = id !== profile;
+        }
+        $("demo-command").textContent = profile === "stock" ? "rvim --clean --demo --trust" : "rvim --demo --trust";
+      };
+    }
     function draw() {
       const snap = !phase && dirty;
+      $("demo").hidden = phase !== 0 || dirty;
       [...nav.children].forEach((b, i) => b.setAttribute("aria-pressed", i === phase));
       $("choices").hidden = phase !== 0;
-      $("planned").hidden = !phase;
+      $("planned").hidden = phase < 2;
       $("clean").setAttribute("aria-pressed", !dirty);
       $("dirty").setAttribute("aria-pressed", dirty);
       const paths = [
@@ -507,7 +543,7 @@
           [
             "01 · Local CLI",
             "<code>rvim --base main</code>",
-            "Launch the pinned Docker image in the current repository.",
+            "Start native Neovim at the repository root with the rvim profile.",
           ],
           [
             "02 · Git",
@@ -518,21 +554,21 @@
             "03 · CodeDiff",
             snap ? "Use committed snapshots" : "Open the working file",
             snap
-              ? "Keep tracked edits out of the diff. Both panes show Git revisions."
-              : "The proposed pane is the actual file. Edits are visible immediately.",
+              ? "Compare the merge base with HEAD inline. Tracked edits stay out of the diff."
+              : "Show inline changes in ordinary buffers. Split, switch panes and follow symbols without losing the diff.",
           ],
         ],
         [
-          ["01 · Entry", "<code>rvim 4821</code>", "Open from an ID, Azure URL or active PR dashboard."],
+          ["01 · Entry", "<code>rvim 4821</code>", "Open a PR by number, pull request URL or GitHub branch link."],
           [
-            "02 · Azure adapter",
+            "02 · GitHub adapter",
             "Pin both revisions",
-            "Resolve source and target SHAs, then fetch missing objects.",
+            "Use gh to find the actual PR target and fetch both commits.",
           ],
           [
             "03 · Workspace",
             "Isolate the checkout",
-            "Reuse a clean, detached worktree. Protect edits and check trust before setup.",
+            "Reuse a clean, detached worktree or create one under ~/Worktrees. Preserve local edits.",
           ],
         ],
         [
@@ -573,7 +609,7 @@
             snap ? "Committed text only" : "Vue + TypeScript",
             snap
               ? "Read the exact patch. Open the working file separately for navigation; local lines may differ."
-              : "Tree-sitter highlights both panes. In trusted sessions, vtsls and Vue Language Tools resolve symbols in the real file.",
+              : "The demo loads the optional web preset. With --trust, vtsls and Vue Language Tools resolve symbols in real files.",
           ],
           [
             "Validate · Trusted workspace",
@@ -583,14 +619,14 @@
         ],
         [
           [
-            "Prepare · Trust required",
-            "Cache by workspace and lockfile",
-            "Install dependencies and generate project types only after approval.",
+            "Inspect · Native Neovim",
+            "Read-only review",
+            "The editor checks the pinned commit before opening the diff in read-only buffers.",
           ],
           [
-            "Validate · Background jobs",
-            "Surface checks as they finish",
-            "Keep local diagnostics and Azure pipeline results distinct.",
+            "Validate · Trusted workspace",
+            "Opt in with --trust",
+            "Enable language servers and local checks. No dependencies are installed automatically.",
           ],
         ],
         [
@@ -628,19 +664,19 @@
       $("detail").innerHTML = details[phase].map(node).join("");
       $("repo").textContent = (phase ? "#4821 · " : "") + "feat/pricing → main";
       $("mode").textContent = snap ? "HEAD · snapshot" : "LIVE · working tree";
-      $("right").textContent = snap ? "Proposed · HEAD" : "Proposed · Price.vue";
+      $("diff-label").textContent = snap ? "Inline · Price.vue at HEAD" : "Inline · Price.vue";
       $("diagnosis").innerHTML = snap
         ? '<span class="yellow">Tracked edits preserved</span> · No language server on revision buffers.'
         : [
-            '<span class="yellow">TS2345</span> &nbsp; Price.vue:18 &nbsp; Expected number, received string.',
-            '<span class="blue">Pipeline</span> &nbsp; Running tests · Type check failed',
-            '<span class="yellow">New issue</span> &nbsp; TS2345 · Price.vue:18 · 1 open thread',
+            '<span class="yellow">TS2345</span> &nbsp; Price.vue:4 &nbsp; Expected number, received string.',
+            '<span class="blue">GitHub</span> &nbsp; PR #4821 · Reviewing the merge-base diff',
+            '<span class="yellow">New issue</span> &nbsp; TS2345 · Price.vue:4 · 1 open thread',
             '<span class="blue">Agent</span> &nbsp; Updated revision available · Inspect changes',
           ][phase];
       $("status").innerHTML =
-        "<b>" + ["LOCAL", "AZURE", "2 / 3 REVIEWED", "NEW REVISION"][phase] + "</b> 3 files &nbsp; +21 −8";
+        "<b>" + ["LOCAL", "GITHUB", "2 / 3 REVIEWED", "NEW REVISION"][phase] + "</b> 3 files &nbsp; +10 −2";
       $("note").innerHTML = [
-        "<b>Trust boundary.</b> Read-only mount by default. Use <code>--trust</code> for project tooling and add <code>--edit</code> to write files. Runtime networking is off.",
+        "<b>Audit mode.</b> Neovim blocks edits and saves. <code>--trust</code> enables language tools and checks. The shell and external tools use your normal permissions.",
         "<b>One review per worktree.</b> Keep your normal checkout, the coding agent and other PRs independent.",
         "<b>Count identities, not totals.</b> Three existing issues can disappear while three different ones appear.",
         "<b>Close the loop.</b> Feedback carries a revision so the agent can detect stale context before editing.",

@@ -1,7 +1,7 @@
 local M = {}
 
 -- Only small local ref/config lookups block. Walking history or reading the
--- index on a Docker Desktop bind mount can take much longer.
+-- index in a large repository can take much longer.
 local function read(...)
   local result = vim.system({ "git", ... }, { text = true }):wait(3000)
   if result.code == 0 and result.stdout ~= "" then
@@ -35,11 +35,17 @@ function M.resolve(state, ready, fail)
   end
   state.head = commit("HEAD")
   if not state.head then return fail("No HEAD commit. Review a branch with at least one commit.") end
+  local expected = vim.env.REVIEW_EXPECTED_HEAD or ""
+  if expected ~= "" and state.head ~= expected then
+    return fail("GitHub checkout changed before launch. Reopen the review to get a clean checkout.")
+  end
   local branch = read("symbolic-ref", "-q", "--short", "HEAD")
-  state.branch = branch or "detached"
-  state.base = target(branch)
-  if not state.base then return fail("No target found. Try rvim --base <branch>.") end
-  local base = commit(state.base)
+  state.github = expected ~= ""
+  state.branch = state.github and vim.env.REVIEW_BRANCH or branch or "detached"
+  local ref = target(branch)
+  if not ref then return fail("No target found. Try rvim --base <branch>.") end
+  state.base = state.github and vim.env.REVIEW_TARGET or ref
+  local base = commit(ref)
   if not base then return fail("Unknown base: " .. state.base .. ". Fetch it locally or use --base.") end
 
   vim.system({ "git", "merge-base", base, state.head }, { text = true }, vim.schedule_wrap(function(result)

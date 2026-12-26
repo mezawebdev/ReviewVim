@@ -1,12 +1,12 @@
-IMAGE = review-nvim:local
 BINDIR ?= $(HOME)/.local/bin
+PROFILE = $(if $(XDG_CONFIG_HOME),$(XDG_CONFIG_HOME),$(HOME)/.config)/rvim
 
-.PHONY: build install demo test
-build:
-	docker build -t $(IMAGE) .
+.PHONY: install deps demo test
+deps:
+	sh libexec/install.sh
 
-install: build
-	mkdir -p "$(BINDIR)"
+install: deps
+	mkdir -p "$(BINDIR)" "$(PROFILE)/lua/config" "$(PROFILE)/lua/plugins"
 	@for cmd in rvim review; do \
 		target="$(BINDIR)/$$cmd"; \
 		if [ "$$(readlink "$$target")" != "$(CURDIR)/bin/rvim" ]; then \
@@ -14,13 +14,10 @@ install: build
 		fi; \
 	done
 
-demo: build
-	mkdir .demo
-	docker run --rm --entrypoint sh \
-		--mount "type=bind,src=$(CURDIR)/.demo,dst=/workspace" \
-		--mount "type=bind,src=$(CURDIR)/tests/fixture,dst=/fixture,readonly" \
-		--mount "type=bind,src=$(CURDIR)/tests/fixture.sh,dst=/fixture.sh,readonly" \
-		$(IMAGE) /fixture.sh
+demo:
+	sh tests/fixture.sh .demo
 
-test: build
+test: deps
+	python3 -IB tests/test_github.py
+	python3 -IB tests/test_update.py
 	sh tests/run.sh

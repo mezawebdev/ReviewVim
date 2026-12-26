@@ -1,11 +1,15 @@
 #!/bin/sh
-# Runs inside a disposable container in an empty demo directory.
+# Only initialize a new directory. Never run Git or npm in an existing checkout.
 set -eu
-test ! -e .git || exit 1
-cp /fixture/* .
+fixture=$(cd "$(dirname "$0")/fixture" && pwd -P)
+mkdir "$1"
+cd "$1"
+unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+cp "$fixture"/* .
 printf 'node_modules/\n' > .gitignore
 mkdir src
-git init -q -b main
+git init -q -b main --template=
 git config user.name "Review fixture"
 git config user.email fixture@example.invalid
 git config review.base main
