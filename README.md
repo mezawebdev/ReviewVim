@@ -47,12 +47,9 @@ brew install neovim node ripgrep fd python
 git clone https://github.com/mezawebdev/ReviewVim.git "$HOME/.local/opt/review-vim"
 make -C "$HOME/.local/opt/review-vim" install
 
-# Add ReviewVim to PATH now and in future Zsh or Bash sessions.
-rc="$HOME/.bash_profile"
-if [ -n "${ZSH_VERSION:-}" ]; then rc="${ZDOTDIR:-$HOME}/.zshrc"; fi
-line='export PATH="$HOME/.local/bin:$PATH"'
-grep -qxF "$line" "$rc" 2>/dev/null || printf '\n%s\n' "$line" >> "$rc"
-[ "${PATH%%:*}" = "$HOME/.local/bin" ] || export PATH="$HOME/.local/bin:$PATH"
+# Add this line to your shell config to make it permanent.
+export PATH="$HOME/.local/bin:$PATH"
+
 rvim --version
 ```
 
@@ -66,12 +63,9 @@ sudo apt install build-essential git curl ca-certificates openssl ripgrep fd-fin
 git clone https://github.com/mezawebdev/ReviewVim.git "$HOME/.local/opt/review-vim"
 make -C "$HOME/.local/opt/review-vim" install
 
-# Add ReviewVim to PATH now and in future Zsh or Bash sessions.
-rc="$HOME/.bashrc"
-if [ -n "${ZSH_VERSION:-}" ]; then rc="${ZDOTDIR:-$HOME}/.zshrc"; fi
-line='export PATH="$HOME/.local/bin:$PATH"'
-grep -qxF "$line" "$rc" 2>/dev/null || printf '\n%s\n' "$line" >> "$rc"
-[ "${PATH%%:*}" = "$HOME/.local/bin" ] || export PATH="$HOME/.local/bin:$PATH"
+# Add this line to your shell config to make it permanent.
+export PATH="$HOME/.local/bin:$PATH"
+
 rvim --version
 ```
 
