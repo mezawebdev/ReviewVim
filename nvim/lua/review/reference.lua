@@ -10,7 +10,8 @@ function M.open(panel, hit, revision, jump)
   api.nvim_buf_set_lines(buf, 0, -1, false, { "Loading reference…" })
   local width = math.max(1, math.min(120, vim.o.columns - 8))
   local height = math.max(1, math.min(36, vim.o.lines - 8))
-  local hint = width >= 46 and " Enter open in editor   Esc back to Impact " or " Enter open   Esc back "
+  local hint = " Enter open in editor   Esc back to Blast Radius "
+  if width < #hint + 2 then hint = " Enter open   Esc back " end
   local win = api.nvim_open_win(buf, true, {
     relative = "editor", style = "minimal", border = "rounded",
     width = width, height = height, row = math.max(0, math.floor((vim.o.lines - height) / 2) - 1),

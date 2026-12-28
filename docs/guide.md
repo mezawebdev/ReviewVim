@@ -7,7 +7,7 @@ Run `rvim .` inside a Git checkout to browse the project and follow saved
 changes. The editor shows removed lines above their replacements. The
 `review` command works the same way as `rvim`.
 
-![ReviewVim showing an inline diff in money.ts alongside the Explorer, Recent activity, and Impact panels](screenshots/dashboard.png)
+![ReviewVim showing an inline diff in money.ts alongside the Explorer, Recent activity, and Blast Radius panels](screenshots/dashboard.png)
 
 **Local reviews watch saved changes by default.** Remote reviews use isolated worktrees.
 Read about the [architecture and roadmap](architecture.md).
@@ -287,9 +287,9 @@ label or press `Space rh` to see the full paths, refs, commits and trust state.
 When reviewing local edits against the same branch, `main (local) → main`
 distinguishes the working files from the committed branch tip.
 
-ReviewVim opens the Explorer and editor above Recent Activity and Impact
+ReviewVim opens the Explorer and editor above Recent Activity and Blast Radius
 by default, even in a small terminal. Explorer and Recent Activity share
-the left 30% of the terminal, up to 36 columns. The editor and Impact use
+the left 30% of the terminal, up to 36 columns. The editor and Blast Radius use
 the rest. Press `Space rd` to toggle the bottom row and automatic previews
 together. To start compact every time, set `vim.g.review_dashboard = false`
 in `~/.config/rvim/lua/config/options.lua`.
@@ -307,22 +307,22 @@ Closing it restores the review panes to their previous heights.
   an estimated time, such as a deletion first noticed on reopen. Press `Space ra` to focus
   the panel or open it as a floating list in compact mode. `Enter` opens the
   current file or diff.
-- **Impact** (bottom right) stays empty for files outside the active diff.
+- **Blast Radius** (bottom right) stays empty for files outside the active diff.
   For a file in Changes, it searches the whole project, including unchanged
   files, for the filename or module name. It groups these approximate
   matches into references and tests. Imports appear immediately
   while Git searches for references. Press `Enter` on a reference or test
-  match to preview it in a floating window. Your file and Impact list stay
+  match to preview it in a floating window. Your file and Blast Radius list stay
   in place. Press `Esc` or `q` to return to the same row, or `Enter` again
   to open the preview in the editor at the cursor. Use `Ctrl-o` to return
   to the original file after opening it. Imports jump directly to their
   declaration in the current file.
   In default watch mode, revisiting a file reuses recent results until the
   watcher detects a change.
-- **Symbol Impact** (`Space rp`) looks up the symbol under the cursor in
+- **Blast Radius for a symbol** (`Space rp`) looks up the symbol under the cursor in
   a changed file. In trusted working files an attached language server can show definitions,
   references, test uses and direct outgoing calls. Without reference support
-  it falls back to whole-word matches. Both Impact views search the pinned
+  it falls back to whole-word matches. Both views search the pinned
   commit for revision buffers and the checkout for working files. Both skip
   `.md` files regardless of capitalization.
 
@@ -355,7 +355,7 @@ Switching tabs keeps the active code file, split sizes and keyboard focus.
 | `Space rh` / `g?` | Review guide, full paths and session details |
 | `Space rd` | Toggle bottom panels and automatic Explorer previews |
 | `Space ra` | Focus or open Recent Activity |
-| `Space rp` | Impact of the symbol under the cursor |
+| `Space rp` | Show Blast Radius for the symbol under the cursor |
 | `Space ?` / `Space sk` | Buffer-local which-key / search all keymaps |
 | `Space e` / `Space fe` | Toggle the full project tree |
 | `t` in the tree / `Space rb` anywhere in normal mode | Switch between All files and Changes |
@@ -414,7 +414,7 @@ remote, then installs locked fixture dependencies with
 npm scripts disabled. The editor tests use temporary XDG directories and verify
 the merge base and file list, Tree-sitter's TypeScript injection, LSP hover,
 references and definition, exact cursor restoration, ESLint, quickfix jumps,
-split sizes and focus, Explorer previews, live file impact, buffer deletion, read-only
+split sizes and focus, Explorer previews, live Blast Radius results, buffer deletion, read-only
 enforcement, both layouts, invalid/empty bases, dirty checkouts, mode and newline changes, symlinks, and watch updates.
 They exercise both stock LazyVim and a separate profile with a theme, plugin,
 keymap and language tools, including a restricted run with that same profile.

@@ -9,12 +9,12 @@ Follow local edits as your agent saves files, or review changes from GitHub,
 GitLab, and Azure Repos. Browse diffs and preview references without losing
 your place.
 
-![ReviewVim showing an inline diff in money.ts alongside the Explorer, Recent activity, and Impact panels](docs/screenshots/dashboard.png)
+![ReviewVim showing an inline diff in money.ts alongside the Explorer, Recent activity, and Blast Radius panels](docs/screenshots/dashboard.png)
 
 <details>
 <summary>More screenshots · Reference preview and side-by-side diff</summary>
 
-**Reference preview** · Press `Enter` on a reference in Impact to peek at the
+**Reference preview** · Press `Enter` on a reference in Blast Radius to peek at the
 code. Press `Esc` to return to the list or `Enter` again to open the file.
 
 ![A floating preview highlights where Price.vue imports money.ts while the original diff stays open](docs/screenshots/reference.png)

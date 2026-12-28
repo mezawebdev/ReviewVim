@@ -62,7 +62,7 @@ local function open()
   local left = require("review.explorer").width()
   layout.activity = require("review.activity").open(state, { split = bottom, focus = focus, width = left })
   local right = { split = "right", win = layout.activity.win, width = math.max(1, vim.o.columns - left - 1) }
-  layout.impact = require("review.panel").open("Impact", "review-file-impact", function(hit)
+  layout.impact = require("review.panel").open("Blast Radius", "review-file-impact", function(hit)
     local file = layout.impact.file
     if not file then return end
     local function jump(pos)

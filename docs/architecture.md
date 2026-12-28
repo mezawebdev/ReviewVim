@@ -49,7 +49,7 @@ nvim ── optional personal setup             resolve refs and merge base
 | `nvim/lua/review/history.lua` | Read the latest pinned commit and atomically store per-worktree event metadata under Neovim’s state directory. |
 | `nvim/lua/review/impact.lua` | Group project references and outgoing calls or search the displayed revision with Git. |
 | `nvim/lua/review/reference.lua` | Preview a file reference in a temporary read-only window at the matching line. |
-| `nvim/lua/review/dashboard.lua` | Manage per-tab bottom splits, Explorer previews and file impact updates. |
+| `nvim/lua/review/dashboard.lua` | Manage per-tab bottom splits, Explorer previews and Blast Radius updates. |
 | `nvim/lua/review/panel.lua` | Shared navigation and selection in floating and pinned review windows. |
 | `nvim/lua/review/tools.lua` | Web preset's server settings, working-file lint and asynchronous type checks. |
 | `nvim/lua/review/ui.lua`, `keys.lua` | Pane labels, status, review guide and configurable keys. |
@@ -167,8 +167,8 @@ without a watcher show only the pinned tip's changes within the review.
 The dashboard keeps the two bottom splits in a separate row. Both explorers
 preview the latest selection on the next event loop turn.
 New previews stay unlisted and are wiped when replaced. Entering the editor
-keeps the buffer. Impact only runs for files in the review diff. Its search
-still includes unchanged callers. File impact starts its Git search before loading the
+keeps the buffer. Blast Radius only runs for files in the review diff. Its search
+still includes unchanged callers. The panel starts its Git search before loading the
 preview, shows imports as soon as the buffer is ready, and discards late
 results when the user changes files. Each panel reuses
 up to 16 recent results for pinned revisions and fully watched working trees.
@@ -177,7 +177,7 @@ changes outside the active file.
 
 Selecting a reference or test match opens a floating scratch buffer using
 the same working tree or pinned revision as the search. The editor keeps its
-original buffer, and watch refreshes of the Impact list wait until focus
+original buffer, and watch refreshes of the Blast Radius list wait until focus
 leaves the list and its preview. Enter in the preview uses the normal review
 jump so Ctrl-o returns to the original file.
 

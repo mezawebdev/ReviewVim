@@ -196,9 +196,9 @@ function M.file(panel, state, buf)
   local path = state.path(buf)
   if not state.by_path[path] or markdown(path) then
     discard(panel)
-    vim.wo[panel.win].winbar = " Impact"
+    vim.wo[panel.win].winbar = " Blast Radius"
     if not state.by_path[path] then return panel.draw({}) end
-    return panel.draw({ { text = "  Markdown files are excluded from Impact.", hl = "Comment" } })
+    return panel.draw({ { text = "  Markdown files are excluded from Blast Radius.", hl = "Comment" } })
   end
   local revision = revision_for(state, path, vim.b[buf].review_path)
   local file = panel.prepared
@@ -207,7 +207,7 @@ function M.file(panel, state, buf)
     file = start(panel, state, path, revision)
   end
   panel.file, panel.prepared = file, nil
-  vim.wo[panel.win].winbar = " Impact  %#Comment#" .. vim.fs.basename(path):gsub("%%", "%%%%"):gsub("%c", " ")
+  vim.wo[panel.win].winbar = " Blast Radius  %#Comment#" .. vim.fs.basename(path):gsub("%%", "%%%%"):gsub("%c", " ")
   if file.rows then return panel.draw(file.rows) end
   file.imports = imports(buf, path)
   if file.ready then return file.ready() end
@@ -297,14 +297,14 @@ end
 function M.open(state)
   local path = state.path(0)
   if not state.by_path[path] and not vim.b.review_base then return end
-  if markdown(path) then return vim.notify("Markdown files are excluded from Impact.") end
+  if markdown(path) then return vim.notify("Markdown files are excluded from Blast Radius.") end
   local symbol = vim.fn.expand("<cword>")
   if not path or not symbol:find("[%w_\128-\255]") then
     return vim.notify("Place the cursor on a symbol in the project")
   end
   local origin = { buf = api.nvim_get_current_buf(), win = api.nvim_get_current_win() }
   local revision = vim.b.review_base and state.ancestor or (vim.b.review_path and state.snapshot and state.head or nil)
-  local panel = require("review.panel").open("Impact · " .. symbol, "review-impact", function(hit)
+  local panel = require("review.panel").open("Blast Radius · " .. symbol, "review-impact", function(hit)
     require("review.diff").location(hit.path, { hit.line, hit.col }, revision)
   end)
   panel.draw({ { text = "  Finding uses of " .. symbol .. "…", hl = "Comment" } })
