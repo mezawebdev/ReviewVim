@@ -9,6 +9,23 @@ Follow local edits as your agent saves files, or review changes from GitHub,
 GitLab, and Azure Repos. Browse diffs and preview references without losing
 your place.
 
+![ReviewVim showing an inline diff in money.ts alongside the Explorer, Recent activity, and Impact panels](docs/screenshots/dashboard.png)
+
+<details>
+<summary>More screenshots · Reference preview and side-by-side diff</summary>
+
+**Reference preview** · Press `Enter` on a reference in Impact to peek at the
+code. Press `Esc` to return to the list or `Enter` again to open the file.
+
+![A floating preview highlights where Price.vue imports money.ts while the original diff stays open](docs/screenshots/reference.png)
+
+**Side-by-side diff** · Press `Space ri` to compare the base and working tree
+side by side. Press it again to return to the inline diff.
+
+![The Changes tab lists modified files while the base and working tree versions of Price.vue appear side by side](docs/screenshots/comparison.png)
+
+</details>
+
 ## Install
 
 ### 1. Ask your agent
@@ -29,11 +46,15 @@ run `xcode-select --install` first.
 brew install neovim node ripgrep fd python
 git clone https://github.com/mezawebdev/ReviewVim.git "$HOME/.local/opt/review-vim"
 make -C "$HOME/.local/opt/review-vim" install
-export PATH="$HOME/.local/bin:$PATH"
+
+# Add ReviewVim to PATH now and in future Zsh or Bash sessions.
+rc="$HOME/.bash_profile"
+if [ -n "${ZSH_VERSION:-}" ]; then rc="${ZDOTDIR:-$HOME}/.zshrc"; fi
+line='export PATH="$HOME/.local/bin:$PATH"'
+grep -qxF "$line" "$rc" 2>/dev/null || printf '\n%s\n' "$line" >> "$rc"
+[ "${PATH%%:*}" = "$HOME/.local/bin" ] || export PATH="$HOME/.local/bin:$PATH"
 rvim --version
 ```
-
-Keep the clone in place and add the `export` line to `~/.zshrc` for new terminals.
 
 #### Linux (Ubuntu or Debian)
 
@@ -44,12 +65,15 @@ sudo apt update
 sudo apt install build-essential git curl ca-certificates openssl ripgrep fd-find libgomp1 nodejs npm python3
 git clone https://github.com/mezawebdev/ReviewVim.git "$HOME/.local/opt/review-vim"
 make -C "$HOME/.local/opt/review-vim" install
-export PATH="$HOME/.local/bin:$PATH"
+
+# Add ReviewVim to PATH now and in future Zsh or Bash sessions.
+rc="$HOME/.bashrc"
+if [ -n "${ZSH_VERSION:-}" ]; then rc="${ZDOTDIR:-$HOME}/.zshrc"; fi
+line='export PATH="$HOME/.local/bin:$PATH"'
+grep -qxF "$line" "$rc" 2>/dev/null || printf '\n%s\n' "$line" >> "$rc"
+[ "${PATH%%:*}" = "$HOME/.local/bin" ] || export PATH="$HOME/.local/bin:$PATH"
 rvim --version
 ```
-
-Keep the clone in place and add the `export` line to `~/.bashrc` or `~/.zshrc`
-for new terminals.
 
 ## Start reviewing
 

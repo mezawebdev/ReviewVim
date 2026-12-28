@@ -7,7 +7,7 @@ Run `rvim .` inside a Git checkout to browse the project and follow saved
 changes. The editor shows removed lines above their replacements. The
 `review` command works the same way as `rvim`.
 
-![Default ReviewVim demo with a full file tree, highlighted changes, Vue inline diff and TypeScript diagnostic](map/default.png)
+![ReviewVim showing an inline diff in money.ts alongside the Explorer, Recent activity, and Impact panels](screenshots/dashboard.png)
 
 **Local reviews watch saved changes by default.** Remote reviews use isolated worktrees.
 Read about the [architecture and roadmap](architecture.md).
