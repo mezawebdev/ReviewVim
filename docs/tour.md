@@ -1,4 +1,4 @@
-# A first walk through ReviewVim
+# A first walk through Review Vim
 
 Start with one question: **how can `Price.vue` show a deleted line and still
 know where the TypeScript function `price` is defined?** We'll follow the
@@ -24,7 +24,7 @@ plugins, settings and code that tells Neovim how to behave at startup.
 | --- | --- |
 | `lazy.nvim` | The plugin manager. Reads plugin descriptions, combines settings and loads plugins. |
 | LazyVim | An upstream distribution. Supplies navigation, search, keybindings, UI and language tooling defaults. |
-| ReviewVim | Builds on LazyVim. Adds Git comparisons, read-only files and review controls. |
+| Review Vim | Builds on LazyVim. Adds Git comparisons, read-only files and review controls. |
 | `~/.config/rvim/` | Your choices, such as the theme and additional language servers. |
 
 The [Makefile](../Makefile) links both `rvim` and `review` to
@@ -46,7 +46,7 @@ require("review.config.lazy")
 ```
 
 `vim` is an object Neovim provides. `vim.env` reads environment variables.
-`if … then … end` is a conditional. So the first line turns on the audit
+`if … then … end` is a conditional. So the first line turns on the read-only
 controls unless you're in the plugin setup screen.
 
 `require` loads a module the first time and returns its cached value after
@@ -63,7 +63,7 @@ of folders it searches for editor code. The startup file puts this repo's
 The last row explains the two `init.lua` files. One boots the editor. The
 other is the entry point for a Lua module named `review`.
 
-## 3. Find the point where LazyVim and ReviewVim meet
+## 3. Find the point where LazyVim and Review Vim meet
 
 In [`config/lazy.lua`](../nvim/lua/review/config/lazy.lua), start at `local spec`:
 
@@ -95,9 +95,9 @@ LazyVim. A final check disables language tooling unless you passed `--trust`.
    calls these event handlers **autocommands**.
 3. [`git.lua`](../nvim/lua/review/git.lua) finds the target branch and the
    **merge base**, the common ancestor of the two branches. That's why the
-   demo excludes `target.md`, added only on `main`. If tracked files have
-   local edits, the default comparison uses committed `HEAD` instead.
-4. Back in `review/init.lua`, `compare` asks CodeDiff for changes. `ready`
+   demo excludes `target.md`, added only on `main`. Local changes appear as they are saved.
+   Use `--snapshot` for committed `HEAD`.
+4. Back in `review/init.lua`, `compare` starts [Git scans](../nvim/lua/review/changes.lua). `ready`
    runs when the result arrives, indexes the files, and opens the first one.
    In the demo, that's `src/Price.vue`.
 

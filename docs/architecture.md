@@ -1,15 +1,15 @@
-# ReviewVim architecture
+# Review Vim architecture
 
 The unit of work is a change. A local review already has most of the inputs
 of a remote PR: a checkout, a target, a source commit and a merge base.
-The GitHub adapter resolves those inputs before handing off to the local editor.
+The provider adapter resolves those inputs before handing off to the local editor.
 
 ```text
 macOS terminal                            Native Neovim
-GitHub URL / PR → gh + Git → worktree
+PR / MR link → provider API + Git → worktree
                          │
 rvim / review ── checkout + flags ───────► Neovim 0.12+ · NVIM_APPNAME=rvim
-~/.config/rvim ── optional overrides ───► LazyVim → ReviewVim → user profile
+~/.config/rvim ── optional overrides ───► LazyVim → Review Vim → user profile
                                                   │
 nvim ── personal LazyVim                    resolve refs and merge base
                                                   │
@@ -27,11 +27,13 @@ nvim ── personal LazyVim                    resolve refs and merge base
 
 | Path | Responsibility |
 | --- | --- |
-| `bin/rvim` | Parse local or GitHub inputs, change to the checkout root and launch native Neovim. |
-| `libexec/github.py` | Resolve GitHub PRs and branches via `gh`, fetch pinned commits and prepare clean detached worktrees. |
+| `bin/rvim` | Parse local or remote inputs, change to the checkout root and launch native Neovim. |
+| `libexec/resolve.py` | Dispatch URLs and origin-relative inputs, then pass checkout details to the launcher. |
+| `libexec/github.py`, `libexec/providers.py` | Resolve GitHub, GitLab and Azure Repos branches and requests. |
+| `libexec/remote.py` | Fetch pinned commits and prepare clean detached worktrees. |
 | `libexec/update.py`, `libexec/site.sh` | Resolve stable distribution releases and select a dependency bundle for the installed code. |
 | `libexec/install.sh`, `libexec/parsers.lua` | Install locked plugins, the native CodeDiff library, parsers and JS language tools. |
-| `nvim/init.lua` | Editor entry point, Git safeguards and early audit controls. |
+| `nvim/init.lua` | Editor entry point, Git safeguards and early read-only controls. |
 | `nvim/lua/review/config/` | lazy.nvim bootstrap, review options, file monitoring and keymaps. |
 | `nvim/lua/review/plugins/` | LazyVim overrides for review navigation, UI, read-only actions and tool gating. |
 | `nvim/lua/review/extras/web.lua` | Optional Vue, TypeScript and ESLint plugin specs and check shortcuts. |
@@ -41,14 +43,21 @@ nvim ── personal LazyVim                    resolve refs and merge base
 | `nvim/lua/review/diff.lua` | Apply inline decorations to opened files, handle snapshot buffers and optional paired diffs. |
 | `nvim/lua/review/explorer.lua` | Full project explorer, optional changes-only tree and routing to the last active code pane. |
 | `nvim/lua/review/decorations.lua` | Shared status colors for CodeDiff and Snacks, including review-range changes in a clean checkout. |
-| `nvim/lua/review/git.lua` | Resolve the configured base, pin the commits, check for local edits. |
+| `nvim/lua/review/git.lua` | Resolve the configured base, pin the commits and choose the review mode. |
+| `nvim/lua/review/changes.lua` | Read paths, modes and counts from Git and schedule local refreshes. |
+| `nvim/lua/review/activity.lua` | Track up to 100 local changes since the latest commit and reset when HEAD moves. |
+| `nvim/lua/review/history.lua` | Read the latest pinned commit and atomically store per-worktree event metadata under Neovim’s state directory. |
+| `nvim/lua/review/impact.lua` | Group project references and outgoing calls or search the displayed revision with Git. |
+| `nvim/lua/review/reference.lua` | Preview a file reference in a temporary read-only window at the matching line. |
+| `nvim/lua/review/dashboard.lua` | Manage per-tab bottom splits, Explorer previews and file impact updates. |
+| `nvim/lua/review/panel.lua` | Shared navigation and selection in floating and pinned review windows. |
 | `nvim/lua/review/tools.lua` | Web preset's server settings, working-file lint and asynchronous type checks. |
 | `nvim/lua/review/ui.lua`, `keys.lua` | Pane labels, status, review guide and configurable keys. |
 | `nvim/lua/review/navigation.lua`, `pickers.lua` | Route motions and picker results to review panes or real source buffers. |
 | `tests/` | Synthetic divergent Git history and integration checks against the actual plugins. |
 
 Lua owns the editor and asynchronous work via `vim.system`. Python handles
-GitHub inputs and explicit release updates. Node runs the web preset's language tools.
+remote inputs and explicit release updates. Node runs the web preset's language tools.
 
 ### Distribution and profile
 
@@ -62,7 +71,7 @@ continues to load `~/.config/nvim`.
    `plugins` namespace. `--demo` also imports `review.extras.web` before any
    user specs. Normal reviews choose servers through the profile.
 2. LazyVim emits `LazyVimOptionsDefaults`, `LazyVimAutocmdsDefaults` and
-   `LazyVimKeymapsDefaults` after loading its own defaults. ReviewVim adds
+   `LazyVimKeymapsDefaults` after loading its own defaults. Review Vim adds
    its settings there; LazyVim then loads the user's `lua/config/*.lua`.
 3. Without `--trust`, the final plugin specs disable nvim-lspconfig and
    nvim-lint even if a profile enables them. Project `.lazy.lua`, `.nvim.lua`,
@@ -102,7 +111,18 @@ with identical inputs reuse a bundle. A failed build leaves the old bundle
 selected and can be retried. The updater rechecks the branch, commit and
 working tree before the final fast-forward. It never stashes or resets.
 
-### GitHub handoff
+### Remote handoff
+
+`resolve.py` accepts a request link, branch link or origin-relative number or
+branch. Adapters return the two commit IDs, branch labels and credential-free
+HTTPS fetch URLs. GitLab uses the target project's merge request ref for open
+requests. Azure Repos resolves active branch tips by exact ref name and can
+fetch the source repository separately for forks. Credentials for these two
+adapters are supplied through process-local Git configuration during fetch.
+The cache stores verified commits under `refs/review/` and protects edited
+worktrees from reuse. See the [provider examples](guide.md#open-a-gitlab-merge-request-or-azure-devops-pull-request).
+
+#### GitHub
 
 The adapter parses GitHub.com links, `owner/repo#number` or a number relative to
 the checkout's `origin`. A branch looks for an open PR by exact head
@@ -116,7 +136,7 @@ The bare cache at `~/.cache/review.nvim/github/<owner>/<repo>/.git` owns
 detached worktrees under `~/Worktrees/`. The Git commands disable checkout
 hooks, global/system config and submodule recursion. Only a registered,
 clean, detached worktree at the same commit can be reused. The editor checks
-the expected head again, then uses the same merge-base and audit path as a
+the expected head again, then uses the same merge-base and review path as a
 local review. Neovim uses the checkout's real paths and Git metadata directly.
 
 ## Why this diff
@@ -124,8 +144,41 @@ local review. Neovim uses the checkout's real paths and Git metadata directly.
 `git merge-base <target SHA> <source SHA>` gives the original revision, excluding
 target-only work. The Git adapter compares that SHA with either the working
 tree or a second pinned commit. Only the working file has a real proposed-side
-URI for language servers. Tracked changes against the pinned source trigger
-snapshots unless `--live` was requested.
+URI for language servers. Local sessions watch by default. `--snapshot` selects the pinned source even
+when files on disk change. Remote reviews start with an isolated checkout.
+
+A single NUL-delimited Git diff supplies raw paths, modes, rename pairs and
+line counts. Blob reads retain final-newline information. Symlinks use
+virtual buffers with the target text. In watch mode a non-overlapping scan
+starts 1.5 seconds after the previous scan completes. `--live` skips the
+non-ignored untracked file scan. The editor keeps the original ancestor
+and refreshes the existing panes and trees without rebuilding the layout.
+
+Recent Activity checks HEAD on every watch scan, even if the review diff
+hasn't changed. If HEAD differs from the review ancestor, a separate raw
+diff identifies local edits. A new HEAD resets the feed and its fingerprints
+before recording any remaining edits. Watch sessions restore a bounded
+MessagePack file keyed by checkout, branch, base and untracked-file setting
+only when its saved HEAD still matches. Events without a surviving file
+timestamp use detection time, marked as approximate after a gap. Sessions
+without a watcher show only the pinned tip's changes within the review.
+
+The dashboard keeps the two bottom splits in a separate row. Both explorers
+preview the latest selection on the next event loop turn.
+New previews stay unlisted and are wiped when replaced. Entering the editor
+keeps the buffer. Impact only runs for files in the review diff. Its search
+still includes unchanged callers. File impact starts its Git search before loading the
+preview, shows imports as soon as the buffer is ready, and discards late
+results when the user changes files. Each panel reuses
+up to 16 recent results for pinned revisions and fully watched working trees.
+Watch updates clear the cache and refresh both panels even when a reference
+changes outside the active file.
+
+Selecting a reference or test match opens a floating scratch buffer using
+the same working tree or pinned revision as the search. The editor keeps its
+original buffer, and watch refreshes of the Impact list wait until focus
+leaves the list and its preview. Enter in the preview uses the normal review
+jump so Ctrl-o returns to the original file.
 
 Inline review uses the Git, tree, diff and rendering modules from the pinned
 CodeDiff version directly. Its full session API would own a single pair of
@@ -136,6 +189,12 @@ Asynchronous Git reads are checked against the current buffer before painting.
 The window-scoped namespace API is specific to the pinned Neovim version;
 `Space rs` hides decorations independently in one split. Only `Space ri` or
 `--side-by-side` requests a native diff pair with a read-only original buffer.
+
+When the initial comparison is empty, the project tree takes focus even
+in narrow terminals. Watch mode opens the first change in the original
+landing pane only while that pane is unused. A local checkout without a
+default comparison branch falls back to HEAD. Before the first commit,
+the tree opens for browsing without scheduling Git comparisons.
 
 `Tab` changes files in the active pane; `H` and `L` cycle Bufferline.
 There is no special source tab. Pickers and jumps use normal window selection
@@ -174,7 +233,7 @@ live in [`lazy-lock.json`](../nvim/lazy-lock.json), [`install.sh`](../libexec/in
 | [Bufferline](https://github.com/akinsho/bufferline.nvim), [Lualine](https://github.com/nvim-lualine/lualine.nvim) | Locked | Keep original revisions unlisted and label snapshots. Use the selected colorscheme. |
 | [Gitsigns](https://github.com/lewis6991/gitsigns.nvim) | Locked | Local Git signs, blame and read-only comparisons. Route Git status shortcuts to Snacks without staging or restore actions. |
 | [Trouble](https://github.com/folke/trouble.nvim), [todo-comments](https://github.com/folke/todo-comments.nvim), [Noice](https://github.com/folke/noice.nvim) | Locked | Diagnostic lists, TODO navigation, message history and LSP documentation scrolling. |
-| [Flash](https://github.com/folke/flash.nvim), [mini.ai](https://github.com/nvim-mini/mini.ai), [Tree-sitter text objects](https://github.com/nvim-treesitter/nvim-treesitter-textobjects) | Locked | Keep structural navigation, selection and yanking available in audit mode. |
+| [Flash](https://github.com/folke/flash.nvim), [mini.ai](https://github.com/nvim-mini/mini.ai), [Tree-sitter text objects](https://github.com/nvim-treesitter/nvim-treesitter-textobjects) | Locked | Keep structural navigation, selection and yanking available in review mode. |
 | [nvim-treesitter](https://github.com/nvim-treesitter/nvim-treesitter) | Dec 2026 | Use the rewritten `main` API with Neovim 0.12 and CLI 0.27.3. Compile parsers during installation, preserve queries and injections. |
 | [nvim-lspconfig](https://github.com/neovim/nvim-lspconfig) / [Mason](https://github.com/mason-org/mason.nvim) | Dec / Jun 2026 | LazyVim configures servers in trusted reviews. Mason installs additional tools during `--setup`. |
 | [Vue Language Tools](https://github.com/vuejs/language-tools/wiki/Neovim) / [vtsls](https://github.com/yioneko/vtsls) | Dec 2026 | Vue 3.4.4 tooling uses hybrid mode; load the matching TS plugin into vtsls. The editor uses its bundled TS 5.9.3; project compiler versions can differ. |
@@ -184,8 +243,8 @@ live in [`lazy-lock.json`](../nvim/lazy-lock.json), [`install.sh`](../libexec/in
 
 1. **Local review (implemented):** validate cumulative Git changes, real-buffer
    intelligence, safe source navigation and asynchronous checks in a fixture.
-2. **Remote PRs:** GitHub lookup, fetching and isolated worktrees are implemented.
-   Add Azure DevOps as a second provider and support dashboard entry. Gate
+2. **Remote PRs:** GitHub, GitLab and Azure Repos share the worktree cache logic.
+   Verify GitLab and Azure against live accounts and add dashboard entry. Gate
    dependency preparation, cache by lockfile and platform, then run validation.
 3. **Review intelligence:** store reviewed revisions and content identities,
    invalidate affected hunks, expose full/since-last/commit ranges. Match

@@ -14,7 +14,7 @@ function M.lock(buf)
   -- Normal mode only: keep text objects like viw and yap available.
   for _, key in ipairs({ "i", "I", "a", "A", "o", "O", "R" }) do
     vim.keymap.set("n", key, function()
-      api.nvim_echo({ { "Audit mode · read-only", "ModeMsg" } }, false, {})
+      api.nvim_echo({ { "Review mode · read-only", "ModeMsg" } }, false, {})
     end, { buffer = buf, desc = "which_key_ignore" })
   end
 end

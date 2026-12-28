@@ -25,7 +25,7 @@ def git(*args):
 def checkout():
     branch = git("branch", "--show-current")
     if branch and branch != "main":
-        raise UpdateError(f"ReviewVim is on {branch}; switch {APP} to main before updating")
+        raise UpdateError(f"Review Vim is on {branch}; switch {APP} to main before updating")
     if git("status", "--porcelain", "--untracked-files=normal"):
         raise UpdateError(f"local changes in {APP}; commit or move them before updating")
     return branch, git("rev-parse", "--verify", "HEAD")
@@ -39,7 +39,7 @@ def latest():
         if match:
             releases[tuple(map(int, match.groups()))] = (oid, ref)
     if not releases:
-        raise UpdateError("no stable ReviewVim releases on origin yet (expected a vX.Y.Z tag)")
+        raise UpdateError("no stable Review Vim releases on origin yet (expected a vX.Y.Z tag)")
 
     oid, ref = releases[max(releases)]
     # Fetch only this tag. Never force a moved tag or trust a local-only tag.
@@ -64,11 +64,11 @@ def prepare(commit):
 
 def update():
     before = checkout()
-    print("rvim: checking ReviewVim releases…", flush=True)
+    print("rvim: checking Review Vim releases…", flush=True)
     tag, commit = latest()
     if before[1] == commit:
         subprocess.run(["sh", "libexec/install.sh", "--if-missing"], check=True)
-        print(f"rvim: ReviewVim is up to date ({tag})")
+        print(f"rvim: Review Vim is up to date ({tag})")
         return
     if subprocess.run([*GIT, "merge-base", "--is-ancestor", before[1], commit]).returncode:
         raise UpdateError(f"{APP} is ahead of or diverged from {tag}; refusing to reset local history")
@@ -76,9 +76,9 @@ def update():
     print(f"rvim: preparing {tag} ({commit[:12]})…", flush=True)
     prepare(commit)
     if checkout() != before:
-        raise UpdateError("ReviewVim checkout changed during installation; retry the update")
+        raise UpdateError("Review Vim checkout changed during installation; retry the update")
     git("merge", "--quiet", "--ff-only", "--no-autostash", "--no-overwrite-ignore", commit)
-    print(f"rvim: updated ReviewVim to {tag}. Restart rvim to use it.")
+    print(f"rvim: updated Review Vim to {tag}. Restart rvim to use it.")
 
 
 def main():
@@ -88,14 +88,14 @@ def main():
                  "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_NAMESPACE"):
         os.environ.pop(name, None)
     if not Path(".git").exists() or Path(git("rev-parse", "--show-toplevel")).resolve() != APP:
-        raise UpdateError(f"updates require a Git clone of ReviewVim at {APP}")
+        raise UpdateError(f"updates require a Git clone of Review Vim at {APP}")
     if "origin" not in git("remote").splitlines():
-        raise UpdateError(f"no origin remote for ReviewVim at {APP}; updates require a published release")
+        raise UpdateError(f"no origin remote for Review Vim at {APP}; updates require a published release")
     with open(git("rev-parse", "--git-path", "rvim-update.lock"), "a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise UpdateError("another ReviewVim update is already running")
+            raise UpdateError("another Review Vim update is already running")
         update()
 
 

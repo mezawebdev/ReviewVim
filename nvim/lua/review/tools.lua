@@ -80,7 +80,7 @@ function M.typecheck(state)
       items[1] = { text = tool .. " exited " .. res.code .. ". Check project dependencies." }
     end
     vim.fn.setqflist({}, " ", { title = tool .. " • working tree", items = items })
-    state.check = res.code == 0 and "types ✓" or ("types ✗ " .. #items)
+    state.check = res.code == 0 and "types OK" or ("type errors " .. #items)
     vim.cmd.redrawstatus()
     if #items == 0 then
       vim.notify(tool .. " passed")
@@ -90,7 +90,7 @@ function M.typecheck(state)
     end
   end))
   if not ok then
-    state.checking, state.check = false, "types ✗"
+    state.checking, state.check = false, "type check failed"
     vim.notify("Cannot start " .. tool .. ": " .. tostring(job), vim.log.levels.ERROR)
   end
 end

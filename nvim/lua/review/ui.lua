@@ -11,14 +11,25 @@ function M.info(state, keys)
   end
   local range = (state.ancestor or "?"):sub(1, 12) .. " → " .. (state.head or "?"):sub(1, 12)
   local lines = {
-    "  " .. state.name .. "   /   " .. (state.branch or "?") .. " → " .. (state.base or "?"),
-    "  " .. range .. (state.snapshot and "   committed snapshot" or "   live working files"),
+    row("Project", state.project or state.name),
+    row("Review", state.branch or "?"),
+    row("Base", state.base or "No comparison"),
+    row("Repository", state.repository or state.root),
+  }
+  if state.linked then lines[#lines + 1] = row("Worktree", state.root) end
+  vim.list_extend(lines, {
+    state.ancestor and ("  " .. range .. (state.snapshot and "   committed snapshot"
+      or state.watch and "   watching saved changes" or "   working files")) or ("  " .. (state.status or "")),
     state.trusted and "  Trusted • checks use files on disk" or "  Restricted • restart with --trust for LSP and checks",
-    "  Audit only • use nvim for edits",
+    "  Read-only • use nvim for edits",
     "",
     row("Space e / fe", "Toggle full project tree"),
     row("Space rb", "Switch all files / changes (t in tree)"),
     row(keys.focus, "Focus changed files"),
+    row(keys.dashboard, "Toggle bottom panels and Explorer previews"),
+    row(keys.activity, "Recent activity"),
+    row("Enter in Impact", "Preview reference, then Enter to open or Esc to return"),
+    row(keys.impact, "Impact of symbol under cursor"),
     row("Tab / Shift-Tab", "Next / previous changed file"),
     row("H / L", "Previous / next open buffer"),
     row("Space - / |", "Split below / right"),
@@ -34,30 +45,70 @@ function M.info(state, keys)
     row(keys.help, "Buffer keybindings"),
     row("Space sk", "Search all keybindings"),
     row(keys.quit, "Quit review"),
-  }
+  })
   vim.lsp.util.open_floating_preview(lines, "text", {
-    border = "rounded", title = " ReviewVim ", focus_id = "review-help", max_width = 72,
+    border = "rounded", title = " Review Vim ", focus_id = "review-help", max_width = math.min(100, vim.o.columns - 6), wrap = true,
   })
 end
 
-function M.statusline(state, sections)
-  local function filename()
-    return text(state.path(0) or vim.fn.expand("%:."))
+-- Preserve both ends of long branch and worktree names (including SHA suffixes).
+local function compact(value, width)
+  local function size(s) return vim.fn.strdisplaywidth(s) end
+  if size(value) <= width then return text(value) end
+  local left, right = "", ""
+  local count = vim.fn.strchars(value)
+  for i = 0, count - 1 do
+    local a = left .. vim.fn.strcharpart(value, i, 1)
+    local b = vim.fn.strcharpart(value, count - i - 1, 1) .. right
+    if size(a .. "…" .. b) > width then break end
+    left, right = a, b
   end
-  local function branch()
+  return text(left .. "…" .. right)
+end
+
+function M.statusline(state, sections)
+  local function comparison()
     if not state.branch then return "" end
-    return text(state.branch .. (state.github and (" → " .. state.base) or ""))
+    local width = math.floor(vim.o.columns * 0.20)
+    local source = compact(state.branch, width)
+    if not state.base then return source end
+    if state.branch == state.base and not state.remote and not state.snapshot and #state.files > 0 then
+      source = source .. " (local)"
+    end
+    local base = state.base
+    if #base >= 40 and base:match("^%x+$") then base = base:sub(1, 10) end
+    return source .. " → " .. compact(base, width)
+  end
+  local function workspace()
+    local width = math.floor(vim.o.columns * 0.26)
+    if state.linked then
+      local folder = vim.fs.basename(state.root)
+      local both = state.project .. " · WT: " .. folder
+      if vim.fn.strdisplaywidth(both) <= width then return text(both) end
+      return "WT: " .. compact(folder, width - 4)
+    end
+    return compact(state.project or state.name, width)
+  end
+  local function filename()
+    local path = state.path(0)
+    if not path then return "" end
+    if vim.o.columns < 100 then path = vim.fs.basename(path) end
+    return text(path)
   end
   local function context()
     if vim.b.review_base then return "BASE" end
-    if state.snapshot then return vim.b.review_path and "SNAPSHOT" or "WORKTREE" end
+    if state.snapshot then return vim.b.review_path and "SNAPSHOT" or "LOCAL" end
     if vim.w.review_source == api.nvim_get_current_buf() then return "SOURCE" end
-    return state.dirty and "LIVE + LOCAL" or ""
+    return state.check or ""
   end
-  sections.lualine_a = { { "mode", fmt = function(mode) return vim.fn.mode() == "n" and "AUDIT" or mode end } }
-  sections.lualine_b = { { branch, icon = "" } }
+  sections.lualine_a = { { "mode", fmt = function(mode) return mode == "NORMAL" and "REVIEW" or mode end } }
+  sections.lualine_b = { comparison }
   sections.lualine_c = { filename }
-  vim.list_extend(sections.lualine_x, { function() return state.check or "" end, context })
+  sections.lualine_x = { context }
+  sections.lualine_y = {}
+  sections.lualine_z = { { workspace, on_click = function()
+    vim.schedule(function() M.info(state, require("review.keys")) end)
+  end } }
 end
 
 return M

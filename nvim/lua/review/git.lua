@@ -24,6 +24,20 @@ local function target(branch)
   end
 end
 
+-- Git's private and common metadata paths differ only for linked worktrees.
+-- The first worktree record describes the primary checkout (or bare cache).
+local function workspace(state)
+  local dirs = read("rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")
+  local private, common = (dirs or ""):match("^([^\n]+)\n(.+)$")
+  state.linked = private ~= common
+  state.repository = state.root
+  if state.linked then
+    local list = read("worktree", "list", "--porcelain", "-z")
+    state.repository = (list or ""):match("^worktree ([^%z]+)") or common
+  end
+  state.project = state.remote and state.name or vim.fs.basename(state.repository)
+end
+
 function M.resolve(state, ready, fail)
   if not state.trusted then
     -- A private Git config can associate tracked attributes with executables.
@@ -33,18 +47,22 @@ function M.resolve(state, ready, fail)
       return fail("Cannot rule out external Git drivers. Check Git config before using --trust.")
     end
   end
-  state.head = commit("HEAD")
-  if not state.head then return fail("No HEAD commit. Review a branch with at least one commit.") end
-  local expected = vim.env.REVIEW_EXPECTED_HEAD or ""
-  if expected ~= "" and state.head ~= expected then
-    return fail("GitHub checkout changed before launch. Reopen the review to get a clean checkout.")
-  end
   local branch = read("symbolic-ref", "-q", "--short", "HEAD")
-  state.github = expected ~= ""
-  state.branch = state.github and vim.env.REVIEW_BRANCH or branch or "detached"
-  local ref = target(branch)
-  if not ref then return fail("No target found. Try rvim --base <branch>.") end
-  state.base = state.github and vim.env.REVIEW_TARGET or ref
+  local expected = vim.env.REVIEW_EXPECTED_HEAD or ""
+  state.head = commit("HEAD")
+  if expected ~= "" and state.head ~= expected then
+    return fail("Remote checkout changed before launch. Reopen the review to get a clean checkout.")
+  end
+  state.remote = expected ~= ""
+  workspace(state)
+  state.branch = state.remote and vim.env.REVIEW_BRANCH or branch or (state.head and state.head:sub(1, 10)) or "detached"
+  if not state.head then
+    if branch and (vim.env.REVIEW_BASE or "") == "" and vim.env.REVIEW_MODE ~= "snapshot" then return ready() end
+    return fail("No HEAD commit. Review a branch with at least one commit.")
+  end
+  -- A repository with a nonstandard default branch can still review local edits.
+  local ref = target(branch) or "HEAD"
+  state.base = state.remote and vim.env.REVIEW_TARGET or ref
   local base = commit(ref)
   if not base then return fail("Unknown base: " .. state.base .. ". Fetch it locally or use --base.") end
 
@@ -53,20 +71,11 @@ function M.resolve(state, ready, fail)
       return fail("No merge base with " .. state.base .. ". Check the ref and shallow history.")
     end
     state.ancestor = vim.trim(result.stdout)
-    state.empty = state.ancestor == state.head
-      or read("rev-parse", state.ancestor .. "^{tree}") == read("rev-parse", state.head .. "^{tree}")
     local mode = vim.env.REVIEW_MODE or "auto"
-    if mode == "snapshot" then
-      state.snapshot = true
-      return ready()
-    end
-    vim.system({ "git", "diff", "--no-ext-diff", "--no-textconv", "--quiet", state.head, "--" }, {},
-      vim.schedule_wrap(function(diff)
-        if diff.code ~= 0 and diff.code ~= 1 then return fail("Git diff failed: " .. diff.stderr) end
-        state.dirty = diff.code == 1
-        state.snapshot = state.dirty and mode ~= "live"
-        ready()
-      end))
+    state.snapshot = mode == "snapshot"
+    state.watch = mode == "watch" or mode == "live" or (mode == "auto" and not state.remote)
+    state.untracked = state.watch and mode ~= "live"
+    ready()
   end))
 end
 

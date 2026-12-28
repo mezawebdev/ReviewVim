@@ -56,7 +56,7 @@ local function splits()
   end, api.nvim_tabpage_list_wins(0))
 end
 
-local function select_project_file(path)
+local function highlight(path)
   local picker = assert(project())
   picker:focus("list")
   local target = state.root .. "/" .. path
@@ -69,6 +69,10 @@ local function select_project_file(path)
       end
     end
   end)
+end
+
+local function select_project_file(path)
+  highlight(path)
   press("<CR>")
 end
 
@@ -209,14 +213,333 @@ local function panes(buf)
   assert(vim.deep_equal(api.nvim_win_get_cursor(left), { 4, 16 }))
 end
 
+local function statusline()
+  return api.nvim_eval_statusline(require("lualine").statusline(true), { maxwidth = vim.o.columns }).str
+end
+
+local function impact(semantic, local_source)
+  local pinned = state.snapshot and not local_source
+  api.nvim_win_set_cursor(0, { 4, 16 })
+  press("<Space>rp")
+  local row, text
+  await("impact results", function()
+    if vim.bo.filetype ~= "review-impact" then return false end
+    local lines = api.nvim_buf_get_lines(0, 0, -1, false)
+    text = table.concat(lines, "\n")
+    for i, line in ipairs(lines) do
+      if line:find("src/cart.ts:4", 1, true) then row = i return true end
+    end
+  end)
+  assert(text:find("src/money.ts", 1, true) and not vim.bo.modifiable, text)
+  assert(not text:lower():find("%.md:"), text)
+  if semantic then
+    assert(text:find("Language server") and text:find("Definition") and text:find("Used by"), text)
+  else
+    assert(text:find("Whole-word search", 1, true), text)
+    if pinned then
+      assert(text:find(state.head:sub(1, 10)) and not text:find("scratch.ts"), text)
+    else
+      assert(text:find("Test file matches") and text:find("price.test.ts", 1, true), text)
+    end
+  end
+  api.nvim_win_set_cursor(0, { row, 0 })
+  press("<CR>")
+  await("jump to reference", function() return state.path(0) == "src/cart.ts" and (local_source or marked(0)) end)
+  assert(vim.deep_equal(api.nvim_win_get_cursor(0), { 4, 21 }), vim.inspect(api.nvim_win_get_cursor(0)))
+  assert((vim.bo.buftype == "nofile") == pinned)
+  assert_audit(0)
+  press("<C-o>")
+  assert(state.path(0) == "src/Price.vue" and vim.fn.line(".") == 4)
+end
+
+local function terminal(dock)
+  local editor = api.nvim_get_current_win()
+  local shell = vim.o.shell
+  vim.o.shell = "/bin/sh"
+  local function geometry()
+    local sizes = {}
+    for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
+      if api.nvim_win_get_config(win).relative == "" then
+        sizes[win] = { api.nvim_win_get_position(win), api.nvim_win_get_width(win), api.nvim_win_get_height(win) }
+      end
+    end
+    return sizes
+  end
+  local buf
+  for i = 1, 3 do
+    if i == 2 then
+      api.nvim_win_set_height(dock.activity.win, api.nvim_win_get_height(dock.activity.win) - 1)
+    end
+    local original = geometry()
+    press("<Space>ft")
+    await("terminal opened", function() return vim.bo.buftype == "terminal" end)
+    assert(api.nvim_win_get_config(0).relative == "" and splits() == 5)
+    assert(api.nvim_win_get_position(0)[1] > api.nvim_win_get_position(dock.activity.win)[1])
+    buf = buf or api.nvim_get_current_buf()
+    assert(buf == api.nvim_get_current_buf(), "terminal lost its shell")
+    if i == 3 then
+      vim.fn.chansend(vim.bo.channel, "exit\n")
+    else
+      Snacks.terminal(nil, { cwd = state.root })
+    end
+    await("terminal closed", function() return api.nvim_get_current_win() == editor end)
+    assert(vim.wait(1000, function() return vim.deep_equal(original, geometry()) end, 20),
+      vim.inspect({ before = original, after = geometry() }))
+  end
+  vim.o.shell = shell
+end
+
+local function dashboard()
+  local layout = require("review.dashboard")
+  local function contents(panel)
+    return table.concat(api.nvim_buf_get_lines(panel.buf, 0, -1, false), "\n")
+  end
+  await("dashboard", function()
+    return project() and project().shown and layout.current() and state.path(0) == "src/Price.vue"
+      and contents(layout.current().impact):find("Imports in this file")
+  end)
+  local dock, win = layout.current(), api.nvim_get_current_win()
+  local function geometry()
+    local grid = vim.fn.winlayout()
+    assert(splits() == 4 and grid[1] == "col" and grid[2][1][1] == "row" and grid[2][2][1] == "row", vim.inspect(grid))
+    assert(grid[2][2][2][1][2] == dock.activity.win and grid[2][2][2][2][2] == dock.impact.win)
+    assert(grid[2][1][2][2][2] == win and api.nvim_win_get_height(win) > api.nvim_win_get_height(dock.impact.win))
+    local left = api.nvim_win_get_width(grid[2][1][2][1][2])
+    assert(left == api.nvim_win_get_width(dock.activity.win), "Explorer and activity widths differ")
+    assert(api.nvim_win_get_width(win) == api.nvim_win_get_width(dock.impact.win))
+    assert(api.nvim_win_get_width(win) > left)
+  end
+  geometry()
+  if case ~= "dashboard_snapshot" then terminal(dock) end
+  -- Check the first paint independently of how fast Git runs on this machine.
+  local draw, first = dock.impact.draw, {}
+  dock.impact.draw = function(rows)
+    draw(rows)
+    local file = dock.impact.file
+    if file and not first[file.path] then first[file.path] = contents(dock.impact) end
+  end
+  highlight("src/cart.ts")
+  highlight("src/money.ts")
+  local tree = api.nvim_get_current_win()
+  local function showing(path)
+    return state.path(api.nvim_win_get_buf(win)) == path and dock.impact.file and dock.impact.file.path == path
+  end
+  await("highlight previews file", function() return showing("src/money.ts") end)
+  await("incoming references", function()
+    local text = contents(dock.impact)
+    return text:find("src/cart.ts:1", 1, true) and text:find("src/Price.vue:2", 1, true)
+  end)
+  assert(not contents(dock.impact):lower():find("%.md:"), contents(dock.impact))
+  first["src/money.ts"] = nil
+  geometry()
+  assert(api.nvim_get_current_win() == tree and project():is_focused())
+  local money = api.nvim_win_get_buf(win)
+  assert_audit(money)
+  assert(not vim.bo[money].buflisted, "a preview created a permanent tab")
+  assert((vim.bo[money].buftype == "nofile") == state.snapshot)
+  highlight("README.md")
+  await("Markdown visible in editor but excluded from Impact", function()
+    return state.path(api.nvim_win_get_buf(win)) == "README.md" and not dock.impact.file
+      and (state.snapshot and contents(dock.impact) == "" or contents(dock.impact):find("Markdown files are excluded"))
+  end)
+  highlight("package.json")
+  await("unchanged preview with empty Impact", function()
+    return state.path(api.nvim_win_get_buf(win)) == "package.json" and not dock.impact.file
+      and not dock.impact.prepared and contents(dock.impact) == "" and vim.wo[dock.impact.win].winbar == " Impact"
+  end)
+  assert(not api.nvim_buf_is_valid(money) and api.nvim_get_current_win() == tree)
+  highlight("src/cart.ts")
+  await("preview change", function() return showing("src/cart.ts") and marked(api.nvim_win_get_buf(win)) end)
+  assert(first["src/cart.ts"]:find("src/cart.ts:1", 1, true), "imports waited for Git")
+  press("<CR>")
+  await("enter editor", function() return api.nvim_get_current_win() == win and vim.bo.buflisted end)
+  assert(state.path(0) == "src/cart.ts")
+  press("<Space>re")
+  await("changes layout", function() return not project() and vim.bo.filetype == "codediff-explorer" and splits() == 4 end)
+  geometry()
+  local row = vim.fn.search("money.ts", "cw")
+  assert(row > 0, vim.inspect(api.nvim_buf_get_lines(0, 0, -1, false)))
+  api.nvim_exec_autocmds("CursorMoved", { buffer = 0 })
+  await("changes preview", function() return showing("src/money.ts") and contents(dock.impact):find("src/cart.ts:1", 1, true) end)
+  assert(first["src/money.ts"]:find("src/cart.ts:1", 1, true), "revisit lost cached references")
+  dock.impact.draw = draw
+  assert(vim.bo.filetype == "codediff-explorer")
+  api.nvim_set_current_win(dock.impact.win)
+  local original, results = api.nvim_win_get_buf(win), contents(dock.impact)
+  local function peek(path, line)
+    local selected = api.nvim_win_get_cursor(0)
+    press("<CR>")
+    local preview = api.nvim_get_current_win()
+    local cfg = api.nvim_win_get_config(preview)
+    assert(preview == dock.impact.preview and cfg.relative == "editor" and splits() == 4)
+    assert(vim.inspect(cfg.title):find("Enter") and vim.inspect(cfg.title):find("Esc"))
+    assert(vim.inspect(cfg.footer):find(path, 1, true))
+    await("preview at reference", function()
+      return vim.fn.line(".") == line and vim.fn.getline("."):find("money", 1, true)
+    end)
+    assert_audit(0)
+    assert(not vim.bo.buflisted and vim.fn.expand("<cword>") == "money")
+    assert(showing("src/money.ts") and api.nvim_win_get_buf(win) == original)
+    assert(contents(dock.impact) == results and vim.deep_equal(api.nvim_win_get_cursor(dock.impact.win), selected))
+    return selected
+  end
+  press("j")
+  local saved
+  if state.snapshot then
+    saved = vim.fn.readfile("src/cart.ts")
+    assert(vim.fn.writefile({ "// Different working copy" }, "src/cart.ts") == 0)
+  end
+  local selected = peek("src/cart.ts", 1)
+  if saved then
+    assert(vim.fn.writefile(saved, "src/cart.ts") == 0)
+  else
+    assert(vim.fn.writefile({ "import { price } from './src/money'" }, "widget.test.ts") == 0)
+    await("watch during preview", function() return contents(dock.activity):find("widget.test.ts", 1, true) end)
+    assert(api.nvim_get_current_win() == dock.impact.preview and contents(dock.impact) == results)
+  end
+  press("<Esc>")
+  assert(api.nvim_get_current_win() == dock.impact.win and vim.deep_equal(api.nvim_win_get_cursor(0), selected))
+  assert(contents(dock.impact) == results)
+  press("k")
+  peek("src/Price.vue", 2)
+  press("<CR>")
+  await("jump from dock", function() return api.nvim_get_current_win() == win and showing("src/Price.vue") end)
+  assert(vim.fn.line(".") == 2 and vim.bo.buflisted)
+  press("<C-o>")
+  await("back to original review", function() return showing("src/money.ts") end)
+  if not state.snapshot then
+    await("deferred references", function() return contents(dock.impact):find("widget.test.ts", 1, true) end)
+  end
+  api.nvim_set_current_win(dock.impact.win)
+  press("<CR>")
+  press("<CR>")
+  await("open reference immediately", function() return api.nvim_get_current_win() == win and showing("src/Price.vue") end)
+  press("<Space>rb")
+  await("project layout", function() return project() and project().shown and splits() == 4 end)
+  geometry()
+  if not state.snapshot then
+    assert(vim.fn.writefile({ "import Price from './src/Price.vue'" }, "widget.test.ts") == 0)
+    await("watch feed and impact", function()
+      return contents(dock.activity):find("widget.test.ts", 1, true) and contents(dock.impact):find("widget.test.ts", 1, true)
+    end)
+    assert(api.nvim_get_current_win() == win)
+    press("<Space>ra")
+    assert(api.nvim_get_current_win() == dock.activity.win)
+    press("<CR>")
+    await("activity in editor", function() return api.nvim_get_current_win() == win and showing("widget.test.ts") end)
+    assert(vim.fn.delete("widget.test.ts") == 0)
+  end
+  press("<Space>rd")
+  assert(not layout.current() and splits() == 2)
+  press("<Space>rd")
+  dock = assert(layout.current())
+  geometry()
+  api.nvim_win_close(dock.activity.win, true)
+  await("close pair", function() return not layout.current() and splits() == 2 end)
+end
+
 local function check()
+  if case:find("^dashboard") then return dashboard() end
+  if case == "resize" then
+    local dashboard = require("review.dashboard")
+    await("small terminal startup", function() return dashboard.current() and project() and project().shown end)
+    local function aligned()
+      local left = api.nvim_win_get_width(project().layout.root.win)
+      assert(splits() == 4 and left == api.nvim_win_get_width(dashboard.current().activity.win))
+      assert(left < vim.o.columns / 2)
+      return left
+    end
+    local small = aligned()
+    vim.o.columns = 145
+    api.nvim_exec_autocmds("VimResized", {})
+    assert(aligned() > small)
+    vim.o.columns = 50
+    api.nvim_exec_autocmds("VimResized", {})
+    assert(aligned() < small)
+    press("<Space>rd")
+    api.nvim_exec_autocmds("VimResized", {})
+    assert(not dashboard.current() and splits() == 2)
+    press("<Space>rd")
+    aligned()
+    return
+  end
+  if case == "local_label" then
+    await("same-branch review", function() return state.path(0) == "example.txt" and marked(0) end)
+    assert(statusline():find("trunk (local) → trunk", 1, true), statusline())
+    local sections = {}
+    local comparison = vim.tbl_extend("force", state, { remote = true })
+    require("review.ui").statusline(comparison, sections)
+    assert(sections.lualine_b[1]() == "trunk → trunk")
+    comparison.remote, comparison.snapshot = false, true
+    assert(sections.lualine_b[1]() == "trunk → trunk")
+    comparison.snapshot, comparison.base = false, "origin/trunk"
+    assert(sections.lualine_b[1]() == "trunk → origin/trunk")
+    assert(vim.fn.writefile({ "Existing file" }, "example.txt") == 0)
+    await("local changes reverted", function() return #state.files == 0 end)
+    local panel = require("review.dashboard").current().impact
+    assert(not panel.file and vim.deep_equal(api.nvim_buf_get_lines(panel.buf, 0, -1, false), { "" }))
+    assert(statusline():find("trunk → trunk", 1, true) and not statusline():find("(local)", 1, true), statusline())
+    return
+  end
+  if case == "linked" then
+    await("detached worktree", function() return project() and project().shown end)
+    select_project_file("README.md")
+    assert(state.linked and state.project == "browse" and state.repository == vim.uv.fs_realpath(vim.env.REVIEW_REPO))
+    assert(state.branch == state.head:sub(1, 10))
+    local line = statusline()
+    assert(line:find("WT: " .. vim.fs.basename(state.root), 1, true) and line:find(state.branch .. " → HEAD"), line)
+    vim.o.columns = 155
+    assert(statusline():find("browse · WT: pricing", 1, true), statusline())
+    press("<Space>rh")
+    await("full paths", function()
+      for _, w in ipairs(api.nvim_tabpage_list_wins(0)) do
+        local content = table.concat(api.nvim_buf_get_lines(api.nvim_win_get_buf(w), 0, -1, false))
+        if content:find(state.root, 1, true) and content:find(state.repository, 1, true) then return true end
+      end
+    end)
+    return
+  end
+  if case == "browse" or case == "unborn" then
+    await("focused project on narrow screen", function()
+      return project() and project().shown and vim.bo.filetype == "snacks_picker_list"
+    end)
+    assert(require("review.dashboard").current() and splits() == 4)
+    assert(vim.o.columns == 80 and #state.files == 0 and state.branch == "trunk")
+    select_project_file("README.md")
+    assert(state.path(0) == "README.md" and vim.fn.getline(1) == "Project overview" and not marked(0))
+    assert_audit(0)
+    if case == "unborn" then
+      assert(not state.head and not state.watch)
+      return
+    end
+    local line = statusline()
+    assert(line:find("REVIEW") and line:find("trunk → HEAD") and line:find("browse"), line)
+    assert(not state.linked and not line:find("WATCH") and not line:find("AUDIT"), line)
+    press("v")
+    assert(statusline():find("VISUAL"), statusline())
+    press("<Esc>")
+    press("<Space>rd")
+    assert(splits() == 2)
+    press("<Space>rd")
+    assert(require("review.dashboard").current() and splits() == 4)
+    assert(state.watch and state.base == "HEAD" and state.ancestor == state.head)
+    assert(vim.uv.fs_realpath(vim.env.REVIEW_WRITER) == state.root)
+    local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+    assert(vim.fn.writefile({ "Changed by agent" }, "example.txt") == 0)
+    await("first change while browsing", function() return state.by_path["example.txt"] ~= nil end)
+    assert(api.nvim_get_current_win() == win and api.nvim_get_current_buf() == buf and not marked(0))
+    press("<Tab>")
+    await("open first change", function() return state.path(0) == "example.txt" and marked(0) end)
+    assert_audit(0)
+    return
+  end
   if case == "invalid" or case == "empty" then
     local message = case == "invalid" and "Unknown base" or "No committed changes"
     await(message, function() return state.status and state.status:find(message) end)
     assert(#state.files == 0)
     if case == "empty" then
-      await("project tree without changes", function() return project() and project().shown end)
-      press("<C-h>t")
+      await("project tree without changes", function() return project() and project():is_focused() end)
+      press("t")
       await("empty changes tab", function()
         return vim.bo.filetype == "codediff-explorer" and vim.fn.getline(1):find("No changed files")
       end)
@@ -280,13 +603,21 @@ local function check()
     assert(vim.treesitter.highlighter.active[api.nvim_get_current_buf()])
     assert(#vim.lsp.get_clients({ bufnr = 0 }) == 0)
     assert(vim.fn.getline(4) == "const total = price(12)")
+    api.nvim_win_set_cursor(0, { 4, 16 })
+    press("<Space>rp")
+    await("base impact", function()
+      return vim.bo.filetype == "review-impact" and vim.fn.getline(1):find(state.ancestor:sub(1, 10))
+    end)
+    local results = table.concat(api.nvim_buf_get_lines(0, 0, -1, false))
+    assert(results:find("src/money.ts", 1, true) and not results:find("cart.ts", 1, true), results)
+    press("q")
     press("<C-l>")
     press("<Space>|")
     assert(not vim.wo.diff and not vim.wo.scrollbind and vim.wo.wrap)
     press("<Space>wd")
     assert(api.nvim_get_current_win() == win and vim.wo.diff)
   else
-    assert(not vim.wo.diff and splits() == 2 and api.nvim_win_text_height(win, {}).fill == 1)
+    assert(not vim.wo.diff and splits() == 4 and api.nvim_win_text_height(win, {}).fill == 1)
   end
   local contents = table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
   if case == "snapshot" then
@@ -295,6 +626,7 @@ local function check()
     press("<Space>rs")
     assert_audit(0)
     assert(api.nvim_buf_get_lines(0, -2, -1, false)[1] == "// local work")
+    impact(false, true)
     press("<Space>rs")
     assert(api.nvim_get_current_buf() == buf and api.nvim_get_current_win() == win)
     select_project_file("package.json")
@@ -303,11 +635,13 @@ local function check()
     await("tree reopens committed diff, not dirty worktree", function()
       return api.nvim_get_current_buf() == buf and marked(0)
     end)
+    impact(false)
     return
   end
   assert(api.nvim_buf_get_name(buf) == state.root .. "/src/Price.vue" and vim.bo[buf].buftype == "")
   if case == "live" then
     assert(contents:find("local work"))
+    impact(false)
     assert(not vim.lsp.is_enabled("vtsls") and not package.loaded.lint, "unexpected project tools without preset")
     assert(vim.fn.maparg("<leader>rl", "n") == "")
     return
@@ -378,6 +712,7 @@ local function check()
   params.context = { includeDeclaration = true }
   local refs = client:request_sync("textDocument/references", params, 5000, buf)
   assert(vim.inspect(refs.result):find("cart.ts"))
+  impact(true)
   vim.fn.maparg("gd", "n", false, true).callback()
   await("cross-file definition", function() return api.nvim_buf_get_name(0) == state.root .. "/src/money.ts" and marked(0) end)
   assert(api.nvim_get_current_win() == win)

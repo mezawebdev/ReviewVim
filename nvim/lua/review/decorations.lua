@@ -22,12 +22,20 @@ end
 
 -- Use a window-local bar so the same tabs sit above either explorer,
 -- independently of Bufferline and the tree's scroll position.
-function M.tabs(active, count)
+function M.tabs(active, count, width)
   local function tab(id, label)
     local hl = id == active and "ReviewTabActive" or "ReviewTabInactive"
     return "%#" .. hl .. "#%" .. id .. "@v:lua.require'review.explorer'.click@ " .. label .. " %T"
   end
-  return tab(1, "󰉋 All files") .. tab(2, " Changes (" .. count .. ")") .. "%#ReviewTabFill#%="
+  local all, changes = "󰉋 All files", " Changes (" .. count .. ")"
+  if width < 14 then
+    all, changes = "All", "Diff"
+  elseif width < 18 + #tostring(count) then
+    all, changes = "All", "Changes"
+  elseif width < 29 + #tostring(count) then
+    all, changes = "All", "Changes (" .. count .. ")"
+  end
+  return tab(1, all) .. tab(2, changes) .. "%#ReviewTabFill#%="
 end
 
 function M.summary(ctx)
@@ -51,11 +59,13 @@ function M.index(files)
   end
 end
 
--- Wrap CodeDiff's default formatters to keep their icons, stats, selection
--- background and truncation rules. Only the name and status inherit Git color.
+-- Give filenames priority over line counts in a narrow Changes pane.
 function M.file(ctx)
   ctx.status_hl = group(ctx.status)
+  ctx.status_right_margin = 0
   local row = require("codediff.ui.explorer.formatters").file(ctx)
+  row.min_gap = 1
+  if #row.right > 1 then row.right[1].truncate_priority = 1 end
   row.left[2].segments[1].hl = ctx.status_hl
   return row
 end

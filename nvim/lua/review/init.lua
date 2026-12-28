@@ -13,11 +13,12 @@ local function landing(message)
   local buf = M.landing
   if not api.nvim_buf_is_valid(buf) then return end
   vim.bo[buf].modifiable = true
-  local lines = { "", "   ReviewVim    /    " .. M.name, "" }
+  local lines = { "", "   Review Vim    /    " .. M.name, "" }
   for _, line in ipairs(vim.split(message, "\n", { plain = true })) do
     table.insert(lines, "   " .. line)
   end
-  vim.list_extend(lines, { "", "   Space sk   keybindings      Space ff   files      :qa   quit" })
+  vim.list_extend(lines, { "", "   Enter      Open file or folder", "   Space e    Toggle project tree",
+    "   Space ff   Find a file", "   Space sk   Search keybindings", "   :qa        Quit" })
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modifiable = false
 end
@@ -29,57 +30,75 @@ function M.path(buf)
   end
 end
 
-local function show_project()
-  if vim.o.columns >= 110 then require("review.explorer").project(M.root, false) end
-end
+local started = false
 
-local function empty(message)
-  landing(message)
-  require("review.explorer").setup({ unstaged = {}, staged = {}, conflicts = {} })
-  if api.nvim_get_current_buf() == M.landing then show_project() end
-end
-
-local function ready(err, result)
-  if err then return landing("Git diff failed: " .. err) end
-  M.files = result.unstaged
-  if #M.files == 0 then return empty("No changes against " .. M.base) end
-  for i, file in ipairs(M.files) do
-    file.index = i
-    M.by_path[file.path] = file
+local function ready(err, files, activity_head, edits)
+  if err then
+    if started then return vim.notify("Review refresh failed: " .. err, vim.log.levels.WARN) end
+    return landing("Git diff failed: " .. err)
   end
+  local diff, explorer = require("review.diff"), require("review.explorer")
+  local changed = #files ~= #M.files
+  local by_path = {}
+  for i, file in ipairs(files) do
+    local old = M.by_path[file.path]
+    if old and old.status == file.status and old.mode == file.mode and old.old_path == file.old_path
+      and old.link == file.link and old.stamp == file.stamp and vim.deep_equal(old.line_stats, file.line_stats) then
+      if old.index ~= i then changed = true end
+      files[i] = old
+    else
+      changed = true
+    end
+    files[i].index = i
+    by_path[file.path] = files[i]
+  end
+  if started and M.watch then diff.checktime() end
+  if M.watch then require("review.activity").update(M, activity_head, edits) end
+  if started and not changed then return end
+  M.files, M.by_path = files, by_path
   M.status = nil
-  require("review.decorations").index(M.files)
-  local diff = require("review.diff")
-  diff.setup()
-  require("review.explorer").setup(result)
-  -- Don't steal focus if the user already opened something while Git ran.
-  if api.nvim_get_current_buf() == M.landing then
-    diff.open(M.files[1], vim.env.REVIEW_LAYOUT == "side-by-side")
-    show_project()
+  require("review.decorations").index(files)
+  local result = { unstaged = files, staged = {}, conflicts = {} }
+  if #files == 0 then
+    local message = M.head and ((M.snapshot and "No committed changes against " or "No changes against ") .. M.base)
+      or "Browsing project before the first commit"
+    landing(message .. (M.watch and "\nWatching for saved changes…" or ""))
   end
-  if M.dirty then
-    vim.notify(M.snapshot and "Tracked edits excluded • reviewing committed HEAD. Use --live to include edits."
-      or "Live review includes tracked edits.", vim.log.levels.WARN)
+  local initial = not started
+  if started then
+    diff.update()
+    explorer.update(result)
+    require("review.dashboard").changed()
+  else
+    started = true
+    if M.head and not M.watch then require("review.activity").latest(M) end
+    diff.setup()
+    explorer.setup(result)
+  end
+  -- An empty review starts in All files. Populate the unused pane on the
+  -- first save without moving focus out of the tree or replacing a file.
+  local win = M.landing_win
+  if not api.nvim_win_is_valid(win) or api.nvim_win_get_buf(win) ~= M.landing then return end
+  if initial and api.nvim_get_current_win() ~= win then return end
+  if files[1] then
+    api.nvim_win_call(win, function() diff.open(files[1], vim.env.REVIEW_LAYOUT == "side-by-side") end)
+  end
+  if initial then
+    require("review.dashboard").setup()
+    explorer.project(M.root, #files == 0)
   end
 end
 
 local function compare()
-  -- Attach only after checking the repository's Git driver configuration.
+  if not M.head then return ready(nil, {}) end
   api.nvim_exec_autocmds("User", { pattern = "ReviewGitReady", modeline = false })
-  if M.empty and (M.snapshot or not M.dirty) then
-    return empty("No committed changes against " .. M.base .. ". Try rvim --base <branch>.")
-  end
   landing("Opening " .. M.branch .. " → " .. M.base .. "…")
-  local git = require("codediff.core.git")
-  if M.snapshot then
-    git.get_diff_revisions_with_line_stats(M.ancestor, M.head, M.root, vim.schedule_wrap(ready))
-  else
-    git.get_diff_revision_with_line_stats(M.ancestor, M.root, vim.schedule_wrap(ready))
-  end
+  require("review.changes").start(M, ready)
 end
 
 function M.setup()
   M.landing = api.nvim_get_current_buf()
+  M.landing_win = api.nvim_get_current_win()
   vim.b.snacks_main = true
   vim.bo.buftype = "nofile"
   vim.bo.bufhidden = "wipe"

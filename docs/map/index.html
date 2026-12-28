@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
-    ReviewVim • Project map
+    Review Vim • Project map
   </title>
   <style>
     * {
@@ -422,12 +422,12 @@
     <div class="boundary">
       <div>
         <small>macOS · terminal</small><strong>rvim / review</strong
-        ><span>Open a checkout or GitHub link with your optional ~/.config/rvim profile.</span>
+        ><span>Open a checkout, PR or MR with your optional ~/.config/rvim profile.</span>
       </div>
       <div class="link">→</div>
       <div>
-        <small>Native Neovim</small><strong>LazyVim → ReviewVim → your profile</strong
-        ><span>ReviewVim adds inline diffs and read-only controls. Your settings load last.</span>
+        <small>Native Neovim</small><strong>LazyVim → Review Vim → your profile</strong
+        ><span>Review Vim adds inline diffs and read-only controls. Your settings load last.</span>
       </div>
       <div class="outside">
         <small>For editing</small><strong>nvim → Personal LazyVim</strong
@@ -438,7 +438,7 @@
     <div class="row controls">
       <small id="section"></small>
       <div id="choices">
-        <button id="clean">Clean checkout</button><button id="dirty">Tracked edits</button>
+        <button id="clean">Watch (default)</button><button id="dirty">Snapshot</button>
       </div>
       <span id="planned" class="tag">Planned</span>
     </div>
@@ -458,7 +458,7 @@
       </div>
       <div class="terminal illustration">
         <div class="bar">
-          <span><b>AUDIT</b> &nbsp; <span id="repo"></span></span><span class="muted" id="mode"></span>
+          <span><b>REVIEW</b> &nbsp; <span id="repo"></span></span><span class="muted" id="mode"></span>
         </div>
         <div class="code">
           <div class="pane">
@@ -488,13 +488,13 @@
       <div class="note" id="note"></div>
     </section>
     <footer>
-      <span>Update ReviewVim · rvim --update</span
+      <span>Update Review Vim · rvim --update</span
       ><span>Personal plugins and servers · rvim --setup</span>
     </footer>
   </main>
   <script>
     const $ = (id) => document.getElementById(id),
-      phases = ["Local review", "GitHub PRs", "Review intelligence", "Agent feedback"];
+      phases = ["Local review", "Remote reviews", "Review intelligence", "Agent feedback"];
     let phase = 0,
       dirty = false;
     function node(n) {
@@ -542,13 +542,13 @@
         [
           [
             "01 · Local CLI",
-            "<code>rvim --base main</code>",
+            snap ? "<code>rvim --snapshot --base main</code>" : "<code>rvim --base main</code>",
             "Start native Neovim at the repository root with the rvim profile.",
           ],
           [
             "02 · Git",
             "Resolve the merge base",
-            "Compare the common ancestor with HEAD, excluding target-only changes.",
+            snap ? "Compare the common ancestor with HEAD." : "Watch the working tree from the common ancestor, including new files.",
           ],
           [
             "03 · CodeDiff",
@@ -559,11 +559,11 @@
           ],
         ],
         [
-          ["01 · Entry", "<code>rvim 4821</code>", "Open a PR by number, pull request URL or GitHub branch link."],
+          ["01 · Entry", "<code>rvim 4821</code>", "Open a GitHub PR, GitLab MR or Azure Repos PR by number or link."],
           [
-            "02 · GitHub adapter",
+            "02 · Provider adapter",
             "Pin both revisions",
-            "Use gh to find the actual PR target and fetch both commits.",
+            "Resolve the target with the provider API and fetch both commits.",
           ],
           [
             "03 · Workspace",
@@ -663,7 +663,7 @@
       $("path").innerHTML = paths[phase].map(node).join('<div class="arrow"></div>');
       $("detail").innerHTML = details[phase].map(node).join("");
       $("repo").textContent = (phase ? "#4821 · " : "") + "feat/pricing → main";
-      $("mode").textContent = snap ? "HEAD · snapshot" : "LIVE · working tree";
+      $("mode").textContent = snap ? "SNAPSHOT · storefront" : phase ? "WT: storefront-pr-4821" : "storefront";
       $("diff-label").textContent = snap ? "Inline · Price.vue at HEAD" : "Inline · Price.vue";
       $("diagnosis").innerHTML = snap
         ? '<span class="yellow">Tracked edits preserved</span> · No language server on revision buffers.'
@@ -676,7 +676,7 @@
       $("status").innerHTML =
         "<b>" + ["LOCAL", "GITHUB", "2 / 3 REVIEWED", "NEW REVISION"][phase] + "</b> 3 files &nbsp; +10 −2";
       $("note").innerHTML = [
-        "<b>Audit mode.</b> Neovim blocks edits and saves. <code>--trust</code> enables language tools and checks. The shell and external tools use your normal permissions.",
+        "<b>Review mode.</b> Neovim blocks edits and saves. <code>--trust</code> enables language tools and checks. The shell and external tools use your normal permissions.",
         "<b>One review per worktree.</b> Keep your normal checkout, the coding agent and other PRs independent.",
         "<b>Count identities, not totals.</b> Three existing issues can disappear while three different ones appear.",
         "<b>Close the loop.</b> Feedback carries a revision so the agent can detect stale context before editing.",

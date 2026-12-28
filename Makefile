@@ -19,5 +19,6 @@ demo:
 
 test: deps
 	python3 -IB tests/test_github.py
+	python3 -IB tests/test_providers.py
 	python3 -IB tests/test_update.py
 	sh tests/run.sh

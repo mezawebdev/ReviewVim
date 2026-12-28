@@ -1,24 +1,27 @@
 -- Use CodeDiff's engine and inline renderer, not its tab/window manager.
 -- A buffer may appear in several windows, including at different positions.
 local api = vim.api
-local git = require("codediff.core.git")
+local content = require("codediff.core.git.content")
 local inline = require("codediff.ui.inline")
 local state = require("review")
 local M = {}
 local entries = {}
 local refresh
 
-local function revision(file, base, lines)
+local function revision(file, base, lines, eol)
   local buf = api.nvim_create_buf(not base, true)
   local path = base and file.old_path or file.path
-  local label = base and ("base-" .. buf) or (state.snapshot and "HEAD" or "deleted")
+  local label = base and ("base-" .. buf) or (state.snapshot and "HEAD" or "worktree-" .. buf)
   vim.b[buf].review_path = path
   vim.b[buf].review_base = base
   vim.b[buf].snacks_main = not base
   vim.bo[buf].bufhidden = base and "wipe" or "hide"
   api.nvim_buf_set_name(buf, "review://" .. label .. "/" .. path)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].filetype = vim.filetype.match({ filename = path, buf = buf }) or ""
+  vim.bo[buf].endofline = eol == true
+  if (base and file.old_mode or file.mode) ~= "120000" then
+    vim.bo[buf].filetype = vim.filetype.match({ filename = path, buf = buf }) or ""
+  end
   require("review.audit").lock(buf)
   return buf
 end
@@ -38,6 +41,11 @@ end
 local function render(entry)
   if entry.rendered or not entry.result then return end
   inline.render_inline_diff(entry.buf, entry.result, entry.before, api.nvim_buf_get_lines(entry.buf, 0, -1, false))
+  if entry.note then
+    api.nvim_buf_set_extmark(entry.buf, inline.ns_inline, 0, 0, {
+      virt_text = { { "  " .. entry.note, "DiagnosticInfo" } }, virt_text_pos = "eol",
+    })
+  end
   entry.rendered = true
   -- By default the first real line sits at the top of the viewport, hiding
   -- any deleted rows above it (notably for one-line and deleted files).
@@ -79,26 +87,54 @@ local function visibility()
   for entry in pairs(visible) do render(entry) end
 end
 
-local function read_blob(rev, path, done)
-  git.get_file_content(rev, state.root, path, vim.schedule_wrap(function(err, lines)
-    if err then return vim.notify(err, vim.log.levels.ERROR) end
-    done(lines)
-  end))
+-- CodeDiff's line cache discards the final newline. Keep that bit alongside
+-- the lines so a newline-only change remains visible in both layouts.
+function M.read_blob(rev, path, done, failed)
+  vim.system({ "git", "cat-file", "blob", rev .. ":" .. path }, { cwd = state.root },
+    vim.schedule_wrap(function(res)
+      if res.code ~= 0 then
+        if failed then return failed(res.stderr) end
+        return vim.notify(res.stderr, vim.log.levels.ERROR)
+      end
+      local data = content.decode_content(res.stdout, vim.o.fileencodings):gsub("\r\n", "\n")
+      local lines = vim.split(data, "\n", { plain = true })
+      if lines[#lines] == "" then table.remove(lines) end
+      done(lines, data:sub(-1) == "\n")
+    end))
+end
+
+local function metadata(file, before_eol, after_eol)
+  local notes = {}
+  if file.mode == "120000" then notes[#notes + 1] = "Symlink target" end
+  if file.old_mode and file.old_mode ~= file.mode and file.old_mode ~= "000000" and file.mode ~= "000000" then
+    notes[#notes + 1] = "Mode " .. file.old_mode .. " → " .. file.mode
+  end
+  if before_eol ~= nil and before_eol ~= after_eol and file.status ~= "D"
+    and file.old_mode ~= "120000" and file.mode ~= "120000" then
+    notes[#notes + 1] = after_eol and "Final newline added" or "Final newline removed"
+  end
+  if #notes > 0 then return table.concat(notes, " · ") end
+end
+
+local function virtual(file)
+  return state.snapshot or file.status == "D" or file.mode == "120000" or file.mode == "160000"
+    or (file.line_stats and file.line_stats.binary) or false
 end
 
 local function attach(buf)
   local file = state.by_path[state.path(buf)]
   if not file or vim.b[buf].review_base or entries[buf] then return end
-  if state.snapshot and not vim.b[buf].review_path then return end
+  if virtual(file) and file.buf ~= buf then return end
   local entry = { buf = buf, file = file }
   entries[buf] = entry
-  local function compare(before)
+  local function compare(before, eol)
     if entries[buf] ~= entry or not api.nvim_buf_is_loaded(buf) then return end
     local after = api.nvim_buf_get_lines(buf, 0, -1, false)
     if file.status == "D" or (#after == 1 and after[1] == "" and file.line_stats and file.line_stats.insertions == 0) then
       after = {}
     end
-    entry.before = before
+    entry.before, entry.eol = before, eol
+    entry.note = metadata(file, eol, vim.bo[buf].endofline)
     entry.result = changes(before, after)
     if entry.on_ready then
       entry.on_ready()
@@ -110,10 +146,10 @@ local function attach(buf)
   end
   if file.line_stats and file.line_stats.binary then
     vim.notify(file.path .. " • binary file")
-  elseif file.status == "A" then
+  elseif file.status == "A" or file.status == "??" or file.old_mode == "160000" then
     compare({})
   else
-    read_blob(state.ancestor, file.old_path or file.path, compare)
+    M.read_blob(state.ancestor, file.old_path or file.path, compare)
   end
 end
 
@@ -147,8 +183,8 @@ end
 -- Only an explicit side-by-side comparison adds a window. Let native diff
 -- handle alignment and scroll binding. Never close a repurposed window.
 local pairs_by_tab = {}
-local function proposal_bar()
-  return (state.snapshot and " HEAD" or " WORKTREE") .. "  %t"
+local function proposal_bar(note)
+  return (state.snapshot and " HEAD" or " WORKTREE") .. "  %t" .. (note and " · " .. note or "")
 end
 local function restore(win)
   if vim.wo[win].diff then api.nvim_win_call(win, vim.cmd.diffoff) end
@@ -173,7 +209,7 @@ local function beside(win, entry)
   local tab = api.nvim_win_get_tabpage(win)
   local pair = pairs_by_tab[tab]
   if pair and pair.main ~= win then return end
-  local base = revision(entry.file, true, entry.before)
+  local base = revision(entry.file, true, entry.before, entry.eol)
   if pair then
     pair.base = base
     api.nvim_win_set_buf(pair.left, base)
@@ -182,13 +218,13 @@ local function beside(win, entry)
     pair = { main = win, left = left, base = base }
     pairs_by_tab[tab] = pair
   end
-  pair.buf = entry.buf
+  pair.buf, pair.entry = entry.buf, entry
   vim.w[win].review_source = nil
   for _, w in ipairs({ pair.left, win }) do
     api.nvim_win_call(w, function() vim.cmd.diffthis() end)
   end
   vim.wo[pair.left].winbar = " BASE · " .. state.ancestor:sub(1, 8) .. "  %t"
-  vim.wo[win].winbar = proposal_bar()
+  vim.wo[win].winbar = proposal_bar(entry.note)
   api.nvim_win_call(win, function()
     vim.cmd.diffupdate()
     vim.cmd.syncbind()
@@ -203,7 +239,23 @@ function M.layout()
   if entry and entry.result then beside(api.nvim_get_current_win(), entry) end
 end
 
-function M.open(file, side)
+local function locate(win, pos)
+  local buf = api.nvim_win_get_buf(win)
+  local line = math.min(pos[1], api.nvim_buf_line_count(buf))
+  api.nvim_win_set_cursor(win, { line, pos[2] })
+  api.nvim_win_call(win, function() vim.cmd("normal! zvzz") end)
+end
+
+-- Keep only the current passive preview. Entering the editor promotes it
+-- to an ordinary listed buffer, preserving already-open buffers throughout.
+function M.promote(buf)
+  if not vim.b[buf].review_preview then return end
+  vim.b[buf].review_preview = nil
+  vim.bo[buf].bufhidden = vim.b[buf].review_path and "hide" or ""
+  vim.bo[buf].buflisted = true
+end
+
+function M.open(file, side, pos, preview)
   if not file then return end
   local pair = pairs_by_tab[api.nvim_get_current_tabpage()]
   if pair and pair.left == api.nvim_get_current_win() then api.nvim_set_current_win(pair.main) end
@@ -211,34 +263,85 @@ function M.open(file, side)
   vim.w[win].review_request = file.path
   local function show(buf)
     local first_visit = not entries[buf]
-    vim.bo[buf].buflisted = true
+    if preview and not vim.bo[buf].buflisted and (not api.nvim_buf_is_loaded(buf) or vim.b[buf].review_path) then
+      vim.b[buf].review_preview = true
+      vim.bo[buf].bufhidden = "wipe"
+    elseif not preview then
+      M.promote(buf)
+      vim.bo[buf].buflisted = true
+    end
     vim.w[win].review_source = nil
     api.nvim_win_set_buf(win, buf)
+    if pos then locate(win, pos) end
     local entry = entries[buf]
     if not entry then return end
     local cursor = api.nvim_win_get_cursor(win)
     local function position()
       if not api.nvim_win_is_valid(win) or api.nvim_win_get_buf(win) ~= buf then return end
-      if first_visit and entry.result.changes[1] and vim.deep_equal(cursor, api.nvim_win_get_cursor(win)) then
+      if not pos and first_visit and entry.result.changes[1] and vim.deep_equal(cursor, api.nvim_win_get_cursor(win)) then
         api.nvim_win_call(win, function() jump(entry.result.changes[1].modified.start_line) end)
       end
       if side then beside(win, entry) end
     end
     if entry.result then position() else entry.on_ready = position end
   end
-  if not state.snapshot and file.status ~= "D" and not (file.line_stats and file.line_stats.binary) then
+  if not virtual(file) or (preview and not state.by_path[file.path]) then
+    local stat = vim.uv.fs_lstat(state.root .. "/" .. file.path)
+    if not stat or stat.type ~= "file" then return vim.notify("File changed on disk. Refreshing review…") end
     return show(vim.fn.bufadd(vim.fs.joinpath(state.root, file.path)))
   end
-  local function snapshot(lines)
+  local function snapshot(lines, eol)
     -- Don't let a late blob read undo a subsequent picker selection or jump.
     if not api.nvim_win_is_valid(win) or api.nvim_win_get_buf(win) ~= origin or vim.w[win].review_request ~= file.path then return end
-    if not file.buf or not api.nvim_buf_is_loaded(file.buf) then file.buf = revision(file, false, lines) end
+    if state.by_path[file.path] ~= file or (preview and not preview()) then return end
+    if not file.buf or not api.nvim_buf_is_loaded(file.buf) then
+      file.buf = revision(file, false, lines, eol)
+      if preview then vim.bo[file.buf].buflisted = false end
+    end
     show(file.buf)
   end
   if file.buf and api.nvim_buf_is_loaded(file.buf) then return show(file.buf) end
   if file.line_stats and file.line_stats.binary then return snapshot({ "Binary file: " .. file.path }) end
   if file.status == "D" then return snapshot({}) end
-  read_blob(state.head, file.path, snapshot)
+  if file.mode == "160000" then return snapshot({ "Submodule: " .. file.path }) end
+  if not state.snapshot and file.mode == "120000" then
+    if not file.link then return vim.notify("Cannot read link target") end
+    return snapshot(vim.split(file.link, "\n", { plain = true }), false)
+  end
+  M.read_blob(state.head, file.path, snapshot)
+end
+
+-- An impact result may belong to an unchanged file in a pinned revision.
+-- Read that revision as well, even if a different file now exists on disk.
+function M.location(path, pos, rev)
+  local win, origin = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  local file = state.by_path[path]
+  vim.cmd("normal! m'")
+  if file and (rev == state.head or (not rev and not state.snapshot)) then return M.open(file, false, pos) end
+  if rev then
+    local base = rev == state.ancestor
+    local name = "review://HEAD/" .. path
+    if not base then
+      for _, buf in ipairs(api.nvim_list_bufs()) do
+        if api.nvim_buf_is_loaded(buf) and api.nvim_buf_get_name(buf) == name then
+          api.nvim_win_set_buf(win, buf)
+          return locate(win, pos)
+        end
+      end
+    end
+    vim.w[win].review_request = path
+    return M.read_blob(rev, path, function(lines, eol)
+      if not api.nvim_win_is_valid(win) or api.nvim_win_get_buf(win) ~= origin
+        or vim.w[win].review_request ~= path then return end
+      api.nvim_win_set_buf(win, revision({ path = path }, base, lines, eol))
+      locate(win, pos)
+    end)
+  end
+  local full = state.root .. "/" .. path
+  local stat = vim.uv.fs_lstat(full)
+  if not stat or stat.type ~= "file" then return vim.notify("File no longer available: " .. path) end
+  vim.cmd.edit(vim.fn.fnameescape(full))
+  if pos then locate(win, pos) end
 end
 
 function M.navigate(direction)
@@ -260,6 +363,8 @@ function M.source()
   if state.snapshot or file.status == "D" then
     if not vim.b.review_path then return M.open(file) end
     local path = vim.fs.joinpath(state.root, file.path)
+    local stat = vim.uv.fs_lstat(path)
+    if stat and stat.type == "link" then return vim.notify("Symlink target · " .. (vim.uv.fs_readlink(path) or "?")) end
     if vim.fn.filereadable(path) == 0 then return vim.notify("File absent from checkout") end
     local cursor = api.nvim_win_get_cursor(0)
     vim.cmd.edit(vim.fn.fnameescape(path))
@@ -299,13 +404,59 @@ refresh = function()
     if not api.nvim_win_is_valid(pair.left) or not api.nvim_win_is_valid(pair.main)
       or api.nvim_win_get_buf(pair.left) ~= pair.base then
       stop(tab)
-    elseif api.nvim_win_get_buf(pair.main) ~= pair.buf then
+    elseif api.nvim_win_get_buf(pair.main) ~= pair.buf or pair.entry ~= entries[pair.buf] then
       local entry = entries[api.nvim_win_get_buf(pair.main)]
       if not entry or (entry.file.line_stats and entry.file.line_stats.binary) then stop(tab)
       elseif entry.result then beside(pair.main, entry) end
     end
   end
   visibility()
+end
+
+function M.checktime()
+  -- Also catches missed filesystem events and atomic replacements.
+  for _, win in ipairs(api.nvim_list_wins()) do
+    local buf = api.nvim_win_get_buf(win)
+    if require("review.audit").workspace_file(buf) then
+      local stat = vim.uv.fs_lstat(api.nvim_buf_get_name(buf))
+      if stat and stat.type == "file" then vim.cmd("silent! checktime " .. buf) end
+    end
+  end
+end
+
+function M.update()
+  for buf, entry in pairs(entries) do
+    if state.by_path[entry.file.path] ~= entry.file then
+      entries[buf] = nil
+      inline.clear(buf)
+      if vim.b[buf].review_path then
+        vim.bo[buf].buflisted = false
+        vim.bo[buf].bufhidden = "wipe"
+      end
+    end
+  end
+  for _, win in ipairs(api.nvim_list_wins()) do
+    local buf = api.nvim_win_get_buf(win)
+    local file = state.by_path[state.path(buf)]
+    local path = vim.b[buf].review_path
+    if not file and path and not vim.b[buf].review_base then
+      -- A restored file can disappear from the change list altogether.
+      local full = state.root .. "/" .. path
+      local stat = vim.uv.fs_lstat(full)
+      if stat and stat.type == "file" then
+        local restored = vim.fn.bufadd(full)
+        vim.bo[restored].buflisted = true
+        api.nvim_win_set_buf(win, restored)
+        vim.cmd("silent! checktime " .. restored)
+      end
+    elseif file and not vim.b[buf].review_base and (virtual(file) ~= (path ~= nil)
+      or (path and file.buf ~= buf)) then
+      api.nvim_win_call(win, function() M.open(file) end)
+    elseif not vim.b[buf].review_path then
+      attach(buf)
+    end
+  end
+  refresh()
 end
 
 function M.setup()
@@ -317,7 +468,7 @@ function M.setup()
     callback = function()
       local pair = pairs_by_tab[api.nvim_get_current_tabpage()]
       local win = api.nvim_get_current_win()
-      if vim.wo.winbar == proposal_bar() and (not pair or pair.main ~= win) then
+      if vim.startswith(vim.wo.winbar, proposal_bar()) and (not pair or pair.main ~= win) then
         restore(win)
       end
     end,

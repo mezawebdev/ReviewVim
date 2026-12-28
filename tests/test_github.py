@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "libexec"))
 import github
+from remote import Review, checkout
 
 
 class GitHubTests(unittest.TestCase):
@@ -82,16 +83,38 @@ class GitHubTests(unittest.TestCase):
             hook.parent.mkdir()
             hook.write_text("#!/bin/sh\nexit 1\n")
             hook.chmod(0o755)
-            args = ("team/app", 52, head, base)
-            first = github.checkout(*args)
+            review = Review("github", "team/app", 52, "topic", head, "release", base, "https://github.com/team/app.git")
+            first = checkout(review)
             self.assertEqual(git("rev-parse", "HEAD", cwd=first), head)
-            self.assertEqual(github.checkout(*args), first)
+            self.assertEqual(checkout(review), first)
             (first / "file").write_text("keep this\n")
-            second = github.checkout(*args)
+            second = checkout(review)
             self.assertNotEqual(first, second)
             self.assertEqual((first / "file").read_text(), "keep this\n")
             self.assertEqual((second / "file").read_text(), "proposed\n")
             self.assertEqual((source / "file").read_text(), "personal edits\n")
+
+            # Simulate the two different fetch routes with real refs. No token
+            # or provider URL is needed outside these temporary Git configs.
+            git("update-ref", "refs/merge-requests/5/head", head)
+            git("branch", "target", base)
+            git("branch", "feature", head)
+            for provider in ("gitlab", "azure"):
+                with self.subTest(provider=provider):
+                    url = f"https://{provider}.example/team/app"
+                    fork = f"https://{provider}.example/fork/app" if provider == "azure" else ""
+                    ref = "refs/heads/feature" if fork else "refs/merge-requests/5/head"
+                    remote = Review(provider, "team/app", 5, "feature", head, "target", base, url,
+                                    fork, ref, "refs/heads/target", "Basic dummy")
+                    bucket = home / ".cache/review.nvim" / provider / "team/app/.git"
+                    git("init", "-q", "--bare", "--template=", str(bucket))
+                    git("config", f"url.{source.as_uri()}.insteadOf", f"https://{provider}.example/team/app", cwd=bucket)
+                    if fork:
+                        git("config", "--add", f"url.{source.as_uri()}.insteadOf", fork, cwd=bucket)
+                    tree = checkout(remote)
+                    self.assertEqual(git("rev-parse", "HEAD", cwd=tree), head)
+                    self.assertEqual(checkout(remote), tree)
+                    self.assertNotIn("dummy", (bucket / "config").read_text())
 
 
 if __name__ == "__main__":

@@ -4,29 +4,35 @@ set -eu
 die() { printf 'rvim: %s\n' "$*" >&2; exit 2; }
 usage() {
   cat <<'EOF'
-rvim [. | GITHUB_URL | OWNER/REPO#N | N] [--base REF] [--trust] [--live | --snapshot]
+rvim [. | REVIEW_URL | OWNER/REPO#N | GROUP/PROJECT!N | N] [--base REF] [--trust] [--watch | --live | --snapshot]
       [--inline | --side-by-side] [--demo] [--clean]
 rvim --setup
 rvim --update
+rvim --version
 
-ReviewVim: audit a local branch, GitHub pull request or github.com/.../tree/... link.
-GitHub uses the host gh login and a separate checkout under ~/Worktrees.
-  --pr N        Review a PR from the current repository's GitHub origin
-  --branch NAME Review a branch from the current repository's GitHub origin
-  --base REF    Override the target (branch name for GitHub)
+Review Vim opens a local checkout, GitHub PR, GitLab MR or Azure Repos PR.
+Remote reviews use a separate checkout under ~/Worktrees.
+  --pr N, --mr N  Open a review by number using the current origin
+  --branch NAME Review a branch from the current origin
+  --base REF    Override the target (branch name for remote reviews)
   --trust       Enable language servers and local validation for this session
-  --live        Include tracked working-tree edits in the diff
+  --watch       Follow saved edits and non-ignored new files (local default)
+  --live        Follow tracked edits only
   --snapshot    Always use exact commits, even on a clean branch
   --inline      Show additions and deletions in one code pane (default)
   --side-by-side  Show the original and proposed files in separate panes
   --demo        Open the local fixture created by make demo
-  --clean       Use only built-in ReviewVim defaults for this session
+  --clean       Use only built-in Review Vim defaults for this session
   --setup       Manage personal plugins and servers online, without a checkout
-  --update      Install the latest stable ReviewVim release from its origin
+  --update      Install the latest stable Review Vim release from its origin
 EOF
 }
 
-base='' mode=auto trust=0 layout='' demo=0 github='' branch='' target='' name='' expected=''
+base='' mode=auto trust=0 layout='' demo=0 remote='' branch='' target='' name='' expected=''
+if [ "${1:-}" = --version ]; then
+  printf '%s\n' 'Review Vim 0.1.0'
+  exit 0
+fi
 script=$0
 if [ -L "$script" ]; then script=$(readlink "$script"); fi
 app=$(cd "$(dirname "$script")/.." && pwd -P)
@@ -45,6 +51,7 @@ launch() {
   command -v nvim >/dev/null || die "Neovim 0.12+ is required"
   [ -f "$REVIEW_SITE/.ready" ] && [ -f "$REVIEW_SITE/lazy/lazy.nvim/lua/lazy/init.lua" ] ||
     die "run make install in $app first"
+  unset GITLAB_TOKEN AZURE_DEVOPS_EXT_PAT
   exec nvim -n -i NONE -u "$REVIEW_RUNTIME/init.lua"
 }
 
@@ -60,27 +67,27 @@ if [ "${1:-}" = --setup ]; then
 fi
 
 source_arg() {
-  [ -z "$github" ] || die "choose only one GitHub source"
-  github=$1
+  [ -z "$remote" ] || die "choose only one remote source"
+  remote=$1
 }
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
     .) ;;
-    --pr|--branch)
+    --pr|--mr|--branch)
       flag=$1
       shift
       [ -n "${1:-}" ] || die "$flag needs a value"
       case "$flag:$1" in
-        --branch:https://github.com/*|--branch:github.com/*|--pr:*) source_arg "$1" ;;
+        --branch:https://*|--branch:github.com/*|--branch:gitlab.com/*|--branch:dev.azure.com/*|--pr:*|--mr:*) source_arg "$1" ;;
         *) source_arg "branch:$1" ;;
       esac ;;
-    https://github.com/*|github.com/*|*'#'*|[0-9]*) source_arg "$1" ;;
+    https://*|github.com/*|gitlab.com/*|dev.azure.com/*|*'#'*|*'!'*|[0-9]*) source_arg "$1" ;;
     --base) shift; [ -n "${1:-}" ] || die "--base needs a Git ref"; base=$1 ;;
     --trust) trust=1 ;;
     --edit) die "review sessions are read-only; use nvim to edit the checkout" ;;
-    --live|--snapshot)
-      [ "$mode" = auto ] || die "choose only one of --live or --snapshot"
+    --watch|--live|--snapshot)
+      [ "$mode" = auto ] || die "choose only one review mode"
       mode=${1#--} ;;
     --inline|--side-by-side)
       [ -z "$layout" ] || die "choose only one of --inline or --side-by-side"
@@ -88,22 +95,21 @@ while [ "$#" -gt 0 ]; do
     --demo) demo=1 ;;
     --clean) export REVIEW_CLEAN=1 ;;
     --update) die "--update must be used alone" ;;
-    *) die "expected a GitHub PR, branch link or local checkout; see rvim --help" ;;
+    *) die "expected a PR, MR, branch link or local checkout; see rvim --help" ;;
   esac
   shift
 done
 [ -t 0 ] && [ -t 1 ] || die "an interactive terminal is required"
-if [ -n "$github" ]; then
-  [ "$demo" = 0 ] || die "choose --demo or a GitHub source"
-  command -v gh >/dev/null || die "GitHub reviews need gh; install GitHub CLI and run gh auth login"
-  command -v python3 >/dev/null || die "GitHub reviews need Python 3"
-  info=$(python3 -I "$app/libexec/github.py" "$github" "$base") || exit 2
+if [ -n "$remote" ]; then
+  [ "$demo" = 0 ] || die "choose --demo or a remote source"
+  command -v python3 >/dev/null || die "remote reviews need Python 3"
+  info=$(python3 -IB "$app/libexec/resolve.py" "$remote" "$base") || exit 2
   IFS="$(printf '\t')" read -r checkout name branch target base expected <<EOF
 $info
 EOF
-  [ -n "$expected" ] || die "incomplete GitHub checkout information"
+  [ -n "$expected" ] || die "incomplete remote checkout information"
   unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
-  cd "$checkout" || die "cannot open GitHub checkout"
+  cd "$checkout" || die "cannot open remote checkout"
 elif [ "$demo" = 1 ]; then
   cd "$app/.demo" || die "run make demo in $app first"
   [ -d .git ] || die "fixture not ready"

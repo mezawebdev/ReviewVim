@@ -18,8 +18,11 @@ cd "$repo"
 run() {
   scenario=$1
   shift
+  # Keep the compact layout covered for split navigation and floating activity.
+  panels=nil
+  case "$scenario" in restricted|watch) panels=false ;; esac
   env SCENARIO="$scenario" "$@" nvim -n -i NONE -u "$REVIEW_RUNTIME/init.lua" \
-    --headless --cmd 'set columns=155 lines=40' -c 'lua dofile(vim.env.REVIEW_TEST)'
+    --headless --cmd "lua vim.g.review_dashboard=$panels" --cmd "set columns=${columns:-155} lines=${rows:-40}" -c 'lua dofile(vim.env.REVIEW_TEST)'
   printf '\n'
 }
 
@@ -41,14 +44,119 @@ EOF
 echo 'vim.g.checkout_config = true; return {}' > "$repo/.lazy.lua"
 echo 'vim.g.checkout_config = true' > "$repo/.nvim.lua"
 echo 'vim.g.checkout_config = true' > "$repo/checkout_probe.lua"
+echo 'The money module exports price.' > "$repo/README.md"
+echo 'See money and price.' > "$repo/src/NOTES.MD"
 
-run trusted REVIEW_TRUST=1
-run restricted REVIEW_LAYOUT=side-by-side
+run dashboard REVIEW_CLEAN=1
+(columns=65 rows=19 run dashboard_small REVIEW_CLEAN=1)
+(columns=60 rows=16 run resize REVIEW_CLEAN=1)
+run dashboard_snapshot REVIEW_CLEAN=1 REVIEW_MODE=snapshot
+run trusted REVIEW_MODE=live REVIEW_TRUST=1
+run restricted REVIEW_MODE=live REVIEW_LAYOUT=side-by-side
 run invalid REVIEW_CLEAN=1 REVIEW_BASE=does-not-exist
-run empty REVIEW_CLEAN=1 REVIEW_BASE=HEAD
-echo 'untracked' > "$repo/scratch.ts"
+run empty REVIEW_MODE=snapshot REVIEW_CLEAN=1 REVIEW_BASE=HEAD
+echo 'price()' > "$repo/scratch.ts"
+echo 'price()' > "$repo/price.test.ts"
 echo '// local work' >> "$repo/src/Price.vue"
-run snapshot REVIEW_CLEAN=1 REVIEW_TRUST=1 REVIEW_DEMO=1
+run snapshot REVIEW_MODE=snapshot REVIEW_CLEAN=1 REVIEW_TRUST=1 REVIEW_DEMO=1
 run live REVIEW_CLEAN=1 REVIEW_MODE=live REVIEW_TRUST=1
 grep -q 'local work' "$repo/src/Price.vue"
 test -f "$repo/scratch.ts"
+
+# Isolated fixture for Git metadata, unusual paths and a background writer.
+mkdir "$temp/edges"
+cd "$temp/edges"
+git init -q -b main --template=
+git config user.name "Review fixture"
+git config user.email fixture@example.invalid
+git config core.filemode true
+git config review.base main
+printf 'old\n' > original
+printf 'new content\n' > destination
+printf 'line\n' > newline
+printf 'script\n' > script
+printf 'moved\n' > before
+printf 'gone\n' > removed
+printf 'ignore-me\n' > .gitignore
+ln -s original link
+git add .
+git commit -qm baseline
+git switch -qc topic
+ln -sf destination link
+printf 'line' > newline
+chmod +x script
+git mv before 'café file'
+git rm -q removed
+printf '\000\001\002' > binary
+git add .
+git commit -qm metadata
+export REVIEW_TEST="$app/tests/edges.lua"
+run metadata REVIEW_CLEAN=1
+run metadata_snapshot REVIEW_CLEAN=1 REVIEW_MODE=snapshot
+run watch REVIEW_CLEAN=1 REVIEW_BASE=HEAD REVIEW_WRITER="$temp/edges"
+
+# Browsing also works before the first commit and without main or master.
+mkdir "$temp/browse"
+cd "$temp/browse"
+git init -q -b trunk --template=
+git config user.name "Review fixture"
+git config user.email fixture@example.invalid
+echo "Project overview" > README.md
+echo "Existing file" > example.txt
+export REVIEW_TEST="$app/tests/session.lua"
+columns=80
+run unborn REVIEW_CLEAN=1
+git add .
+git commit -qm initial
+run browse REVIEW_CLEAN=1 REVIEW_WRITER="$temp/browse"
+run local_label REVIEW_CLEAN=1 REVIEW_BASE=trunk
+
+# Isolate the linked checkout and its Git metadata in the fixture home.
+export HOME="$temp/home"
+mkdir -p "$HOME/Worktrees"
+git worktree add -q --detach "$HOME/Worktrees/pricing" HEAD
+cd "$HOME/Worktrees/pricing"
+run linked REVIEW_CLEAN=1 REVIEW_REPO="$temp/browse"
+
+# Check activity across restarts, commits and isolated worktrees.
+columns=155
+export REVIEW_TEST="$app/tests/activity.lua"
+mkdir "$temp/history"
+cd "$temp/history"
+git init -q -b main --template=
+git config user.name "Review fixture"
+git config user.email fixture@example.invalid
+git config review.base main
+echo "base" > untouched
+git add .
+git commit -qm base
+git switch -qc feature
+echo "first" > first
+git add first
+GIT_COMMITTER_DATE="2020-01-01T10:00:00Z" git commit -qm first
+echo "committed" > second
+git add second
+GIT_COMMITTER_DATE="2020-01-02T10:00:00Z" git commit -qm second
+echo "local content" > second
+echo "an untracked file" > "z new"
+touch -t 202101011200 second
+touch -t 202101021200 "z new"
+touch first
+run backfill REVIEW_CLEAN=1
+run restored REVIEW_CLEAN=1
+run commits REVIEW_CLEAN=1 REVIEW_MODE=snapshot
+echo "offline" > first
+mv "z new" "$temp/removed"
+run offline REVIEW_CLEAN=1
+run offline REVIEW_CLEAN=1
+git worktree add -q --detach "$HOME/Worktrees/history" HEAD
+cd "$HOME/Worktrees/history"
+run isolated REVIEW_CLEAN=1 REVIEW_EXPECTED_HEAD="$(git rev-parse HEAD)" REVIEW_BRANCH=feature REVIEW_TARGET=main REVIEW_MODE=watch
+cd "$temp/history"
+git add first
+GIT_COMMITTER_DATE="2020-01-03T10:00:00Z" git commit -qm next
+run advanced REVIEW_CLEAN=1
+echo "committed" > second
+run reverted REVIEW_CLEAN=1
+run commit_while_watching REVIEW_CLEAN=1 REVIEW_WRITER="$temp/history"
+run after_commit REVIEW_CLEAN=1

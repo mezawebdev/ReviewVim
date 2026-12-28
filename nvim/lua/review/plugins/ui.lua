@@ -18,6 +18,8 @@ return {
     "nvim-lualine/lualine.nvim",
     opts = function(_, opts)
       if vim.env.REVIEW_SETUP then return end
+      opts.options.section_separators = { left = "", right = "" }
+      opts.options.component_separators = { left = "", right = "" }
       require("review.ui").statusline(require("review"), opts.sections)
     end,
   },

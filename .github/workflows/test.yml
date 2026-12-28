@@ -1,0 +1,23 @@
+name: Review Vim tests
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install editor and search tools
+        run: brew install neovim ripgrep fd
+      - name: Run provider, updater and headless tests
+        run: make test

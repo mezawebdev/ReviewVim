@@ -2,8 +2,8 @@
 local K = {
   files = "<leader>rb", focus = "<leader>re", layout = "<leader>ri", context = "<leader>rc",
   next_file = "<Tab>", prev_file = "<S-Tab>", next_hunk = "]c", prev_hunk = "[c", explorer = "<leader>fe",
-  source = "<leader>rs",
-  info = "<leader>rh", help = "<leader>?", diagnostics = "<leader>xx", detail = "<leader>cd",
+  source = "<leader>rs", activity = "<leader>ra", impact = "<leader>rp",
+  dashboard = "<leader>rd", info = "<leader>rh", help = "<leader>?", diagnostics = "<leader>xx", detail = "<leader>cd",
   symbols = "<leader>ss", workspace = "<leader>sS",
   definition = "gd", references = "gr", implementation = "gI", type = "gy", hover = "K",
   quit = "<leader>qq",
@@ -25,6 +25,12 @@ end
 local function review(state, map)
   local diff = require("review.diff")
   local panel = require("review.explorer")
+  map(K.dashboard, require("review.dashboard").toggle, "Toggle review panels and Explorer previews")
+  map(K.activity, function() require("review.activity").open(state) end, "Recent activity")
+  map(K.impact, function()
+    panel.focus_code()
+    require("review.impact").open(state)
+  end, "Impact of symbol under cursor")
   map(K.files, panel.toggle, "Switch all files / changes")
   map(K.focus, function() panel.changes(true) end, "Focus changed files")
   map(K.layout, diff.layout, "Inline / side by side")

@@ -16,7 +16,8 @@ local function watch_file(event)
     pending = true
     vim.defer_fn(function()
       pending = false
-      if vim.api.nvim_buf_is_loaded(buf) and vim.fn.filereadable(path) == 1 then
+      local stat = vim.uv.fs_lstat(path)
+      if vim.api.nvim_buf_is_loaded(buf) and stat and stat.type == "file" then
         vim.cmd("silent! checktime " .. buf)
       end
     end, 100)
