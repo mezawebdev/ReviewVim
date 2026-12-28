@@ -47,10 +47,12 @@ brew install neovim node ripgrep fd python
 git clone https://github.com/mezawebdev/ReviewVim.git "$HOME/.local/opt/review-vim"
 make -C "$HOME/.local/opt/review-vim" install
 
-# Add this line to your shell config to make it permanent.
 export PATH="$HOME/.local/bin:$PATH"
-
 rvim --version
+
+# For future sessions, uncomment the line for your shell.
+# echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+# echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 ```
 
 #### Linux (Ubuntu or Debian)
@@ -63,10 +65,12 @@ sudo apt install build-essential git curl ca-certificates openssl ripgrep fd-fin
 git clone https://github.com/mezawebdev/ReviewVim.git "$HOME/.local/opt/review-vim"
 make -C "$HOME/.local/opt/review-vim" install
 
-# Add this line to your shell config to make it permanent.
 export PATH="$HOME/.local/bin:$PATH"
-
 rvim --version
+
+# For future sessions, uncomment the line for your shell.
+# echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+# echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 ```
 
 ## Start reviewing
