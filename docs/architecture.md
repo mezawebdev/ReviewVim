@@ -116,7 +116,8 @@ working tree before the final fast-forward. It never stashes or resets.
 
 `resolve.py` accepts a request link, branch link or origin-relative number or
 branch. Adapters return the two commit IDs, branch labels and credential-free
-HTTPS fetch URLs. GitLab uses the target project's merge request ref for open
+HTTPS fetch URLs. The GitLab and Azure Repos adapters are experimental.
+GitLab uses the target project's merge request ref for open
 requests. Azure Repos resolves active branch tips by exact ref name and can
 fetch the source repository separately for forks. Credentials for these two
 adapters are supplied through process-local Git configuration during fetch.
@@ -245,7 +246,7 @@ live in [`lazy-lock.json`](../nvim/lazy-lock.json), [`install.sh`](../libexec/in
 1. **Local review (implemented):** validate cumulative Git changes, real-buffer
    intelligence, safe source navigation and asynchronous checks in a fixture.
 2. **Remote PRs:** GitHub, GitLab and Azure Repos share the worktree cache logic.
-   Verify GitLab and Azure against live accounts and add dashboard entry. Gate
+   Verify private GitLab and Azure Repos with live accounts and add dashboard entry. Gate
    dependency preparation, cache by lockfile and platform, then run validation.
 3. **Review intelligence:** store reviewed revisions and content identities,
    invalidate affected hunks, expose full/since-last/commit ranges. Match
@@ -254,4 +255,4 @@ live in [`lazy-lock.json`](../nvim/lazy-lock.json), [`install.sh`](../libexec/in
    Add discussion and vote actions behind the provider adapter.
 4. **Agent feedback:** send selected source, path, range, SHA and instructions
    to a separate agent workspace. Notify on a new revision and offer a safe
-   incremental review. Add impact analysis only when it informs a decision.
+   incremental review. Use Blast Radius matches to point reviewers to related files.

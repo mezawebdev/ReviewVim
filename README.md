@@ -4,10 +4,11 @@
 
 <h1 align="center">ReviewVim</h1>
 
-ReviewVim is a standalone, read-only code review tool for macOS and Linux.
-Follow local edits as your agent saves files, or review changes from GitHub,
-GitLab, and Azure Repos. Browse diffs and preview references without losing
-your place.
+ReviewVim is a standalone, read-only Neovim distribution for code review on
+macOS and Linux. Follow local edits as files are saved, review GitHub pull
+requests, and preview references in Blast Radius without leaving the diff.
+[GitLab and Azure Repos (Azure DevOps)](docs/guide.md#open-a-gitlab-merge-request-or-azure-devops-pull-request)
+support is experimental.
 
 ![ReviewVim showing an inline diff in money.ts alongside the Explorer, Recent activity, and Blast Radius panels](docs/screenshots/dashboard.png)
 
@@ -78,6 +79,9 @@ rvim --version
 Run `rvim .` in your Git checkout. Highlight a file to preview it, press
 `Tab` for the next change, or use `Space rh` for help. Quit with `Space qq`.
 
+For [GitHub reviews](docs/guide.md#open-a-github-pr-or-branch), install the
+[GitHub CLI](https://cli.github.com/) and run `gh auth login` first.
+
 ### Already use Neovim?
 
 ReviewVim keeps its settings in `~/.config/rvim`. Your existing `~/.config/nvim`
@@ -95,4 +99,4 @@ rvim --version
 
 If the updater says your checkout is ahead, try again after the next release.
 
-[User guide](docs/guide.md) · [Keyboard shortcuts](docs/guide.md#lazyvim-profile-and-keyboard) · [Release notes](CHANGELOG.md)
+[User guide](docs/guide.md) · [Keyboard shortcuts](docs/guide.md#lazyvim-profile-and-keyboard) · [Release notes](CHANGELOG.md) · [MIT license](LICENSE)

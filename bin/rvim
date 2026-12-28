@@ -10,7 +10,8 @@ rvim --setup
 rvim --update
 rvim --version
 
-ReviewVim opens a local checkout, GitHub PR, GitLab MR or Azure Repos PR.
+Local reviews need no account. GitHub reviews require gh auth login.
+GitLab MRs and Azure Repos PRs are experimental.
 Remote reviews use a separate checkout under ~/Worktrees.
   --pr N, --mr N  Open a review by number using the current origin
   --branch NAME Review a branch from the current origin
@@ -30,7 +31,7 @@ EOF
 
 base='' mode=auto trust=0 layout='' demo=0 remote='' branch='' target='' name='' expected=''
 if [ "${1:-}" = --version ]; then
-  printf '%s\n' 'ReviewVim 0.1.0'
+  printf '%s\n' 'ReviewVim 0.2.0'
   exit 0
 fi
 script=$0

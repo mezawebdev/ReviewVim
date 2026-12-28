@@ -417,8 +417,8 @@
       <h1><span>▸</span> Review<span>Vim</span></h1>
       <small>Architecture / Project map</small>
     </header>
-    <h2>Open a change, not a project.</h2>
-    <p>Review branches and PRs in a read-only LazyVim session. Choose your own plugins, keys and language servers.</p>
+    <h2>How ReviewVim opens a review</h2>
+    <p>Browse a Git checkout, follow saved edits or review a pull request in a read-only Neovim session.</p>
     <div class="boundary">
       <div>
         <small>macOS / Linux · terminal</small><strong>rvim / review</strong
@@ -430,8 +430,8 @@
         ><span>ReviewVim adds inline diffs and read-only controls. Your settings load last.</span>
       </div>
       <div class="outside">
-        <small>For editing</small><strong>nvim → Personal LazyVim</strong
-        ><span>Uses ~/.config/nvim and its own plugins, cache and state.</span>
+        <small>Optional editor</small><strong>nvim → Your profile</strong
+        ><span>ReviewVim leaves your existing ~/.config/nvim and plugins untouched.</span>
       </div>
     </div>
     <nav aria-label="Project phases"></nav>
@@ -454,7 +454,7 @@
           </div>
         </div>
         <img id="stock-shot" src="default.png" alt="Default Tokyo Night profile: explorer tabs, three changed files, the Price.vue diff and TypeScript diagnostics." />
-        <img id="custom-shot" hidden src="audit.png" alt="Same review with a personal VS Code theme, hidden files, custom tabs and statusline." />
+        <img id="custom-shot" hidden src="audit.png" alt="The same four-pane review with the Catppuccin Mocha theme." />
       </div>
       <div class="terminal illustration">
         <div class="bar">
@@ -559,7 +559,7 @@
           ],
         ],
         [
-          ["01 · Entry", "<code>rvim 4821</code>", "Open a GitHub PR, GitLab MR or Azure Repos PR by number or link."],
+          ["01 · Entry", "<code>rvim 4821</code>", "Open a GitHub PR by number or link. GitLab and Azure Repos support is experimental."],
           [
             "02 · Provider adapter",
             "Pin both revisions",

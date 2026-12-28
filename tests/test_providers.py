@@ -1,5 +1,6 @@
 """Exercise the remote dispatch and REST contracts without contacting a service."""
 
+import base64
 import os
 from pathlib import Path
 import sys
@@ -47,7 +48,16 @@ class Providers(unittest.TestCase):
         self.assertEqual(r.url, "https://gitlab.com/team/sub/app.git")
         self.assertEqual([call.args[0] for call in self.get.call_args_list],
                          [LAB + "/merge_requests/5", LAB + "/repository/branches/release%2Fv1"])
+        self.assertEqual(self.get.call_args.args[1], {"PRIVATE-TOKEN": "testing"})
+        self.assertEqual(r.auth, "Basic " + base64.b64encode(b"oauth2:testing").decode())
         self.assertNotIn(r.auth, repr(r))
+
+    def test_anonymous_gitlab(self):
+        self.get.side_effect = [self.mr, {"commit": {"id": BASE}}]
+        with patch.dict(os.environ, {"GITLAB_TOKEN": ""}):
+            r = resolve("team/sub/app!5", "")
+        self.assertTrue(all(call.args[1] == {} for call in self.get.call_args_list))
+        self.assertEqual(r.auth, "")
 
     def test_gitlab_fork_branch(self):
         meta = {"id": 123, "forked_from_project": {"path_with_namespace": "team/sub/app"}}
@@ -87,6 +97,27 @@ class Providers(unittest.TestCase):
         self.assertEqual(r.source_url, "https://dev.azure.com/org/Other%20Team/_git/Copy")
         self.assertEqual(self.get.call_args_list[0].args[0], AZURE + "/pullrequests/7")
         self.assertEqual(self.get.call_args_list[2].kwargs, {"api-version": "7.1", "filter": "heads/stable"})
+        self.assertEqual(r.auth, "Basic " + base64.b64encode(b"rvim:testing").decode())
+        self.assertTrue(all(call.args[1] == {"Authorization": r.auth} for call in self.get.call_args_list))
+        self.assertNotIn(r.auth, repr(r))
+
+    def test_azure_cli_auth(self):
+        self.get.side_effect = [self.pr, self.azure_tip("feat/cart", HEAD), self.azure_tip("stable", BASE)]
+        with patch.dict(os.environ, {"AZURE_DEVOPS_EXT_PAT": ""}), \
+             patch("providers.shutil.which", return_value="/usr/bin/az"), \
+             patch("providers.run", return_value="test-access") as az:
+            r = resolve("https://dev.azure.com/org/team/_git/app/pullrequest/7", "")
+        self.assertEqual(az.call_args.args, ("az", "account", "get-access-token", "--resource",
+                                             "499b84ac-1321-427f-aa17-267ca6975798", "--query", "accessToken",
+                                             "-o", "tsv"))
+        self.assertEqual(r.auth, "Bearer test-access")
+        self.assertTrue(all(call.args[1] == {"Authorization": r.auth} for call in self.get.call_args_list))
+
+    def test_azure_without_credentials(self):
+        with patch.dict(os.environ, {"AZURE_DEVOPS_EXT_PAT": ""}), patch("providers.shutil.which", return_value=None):
+            with self.assertRaisesRegex(ReviewError, "az login or AZURE_DEVOPS_EXT_PAT"):
+                resolve("https://dev.azure.com/org/team/_git/app/pullrequest/7", "")
+        self.get.assert_not_called()
 
     def test_azure_branch_and_legacy_link(self):
         self.get.side_effect = [{"id": "repo-id"}, {"value": [self.pr]}, self.pr,

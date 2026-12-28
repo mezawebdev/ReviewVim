@@ -62,8 +62,16 @@ ReviewVim version. Some systems ship a different `rvim` for restricted Vim.
 Ensure the user's interactive shell puts `~/.local/bin` first. Preserve
 existing shell settings and avoid duplicate entries.
 
-Tell the user which version was installed and how to start a review with
-`rvim .` inside their Git checkout.
+Tell the user which version was installed, how to start a local review with
+`rvim .` inside their Git checkout, and how to update with `rvim --update`.
+
+## Optional remote reviews
+
+Local reviews need no provider account. For GitHub pull requests, install
+[GitHub CLI](https://cli.github.com/) and let the user sign in with
+`gh auth login`. GitLab and Azure Repos (Azure DevOps) are experimental.
+See the [provider setup instructions](docs/guide.md#open-a-gitlab-merge-request-or-azure-devops-pull-request)
+if requested. Keep credentials out of chat and shell history.
 
 ## Existing Neovim installations
 

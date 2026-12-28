@@ -1,5 +1,22 @@
 # Release notes
 
+## v0.2.0
+
+ReviewVim now supports macOS and glibc-based Linux on x86-64 and ARM64.
+
+- The Linux installer includes a private copy of Neovim if the system lacks Neovim 0.12 or newer.
+- The Impact panel is now **Blast Radius**. Press `Enter` on a possible reference to preview it, then `Esc` to return or `Enter` again to open it in the editor.
+- The README includes standalone installation steps for each platform and screenshots of the dashboard, reference preview and side-by-side diff.
+- ReviewVim is now available under the MIT license.
+
+**Experimental providers.** We verified a public GitLab.com merge request
+end to end without signing in. Authenticated GitLab, self-managed GitLab
+and Azure Repos still need live testing. Automated tests cover simulated
+API responses, credential handling and local Git worktrees.
+
+Run `rvim --update` from any directory, then restart ReviewVim.
+Use `rvim --version` to verify the installed version.
+
 ## v0.1.0
 
 The first release of ReviewVim brings live code review to Neovim on macOS.

@@ -12,7 +12,7 @@ changes. The editor shows removed lines above their replacements. The
 **Local reviews watch saved changes by default.** Remote reviews use isolated worktrees.
 Read about the [architecture and roadmap](architecture.md).
 New to Lua or Neovim distributions? Start with [the guided code tour](tour.md)
-or open [the interactive project map](map/index.html) in a browser.
+or open [the interactive project map](map/index.html) from your local clone in a browser.
 
 ## Install
 
@@ -170,6 +170,11 @@ rvim --branch feature/cart
 
 ## Open a GitLab merge request or Azure DevOps pull request
 
+**Experimental.** We opened a public GitLab.com merge request anonymously
+and verified that ReviewVim displayed its diff. Authenticated GitLab,
+self-managed GitLab and Azure DevOps still need live testing. Automated
+tests use simulated API responses and local Git repositories.
+
 ```sh
 rvim 'https://gitlab.com/group/subgroup/project/-/merge_requests/42'
 rvim 'group/subgroup/project!42'
@@ -185,14 +190,16 @@ rvim --branch feature/cart --base release
 
 **GitLab** uses the [merge requests API](https://docs.gitlab.com/api/merge_requests/)
 and the target project's [merge request head ref](https://docs.gitlab.com/user/project/merge_requests/merge_request_troubleshooting/).
-Public projects can work anonymously. For private projects, supply
-`GITLAB_TOKEN` with `read_api` and `read_repository` access.
+Public projects can work anonymously. For private projects, set
+`GITLAB_TOKEN` to a [personal access token](https://docs.gitlab.com/user/profile/personal_access_tokens/)
+with `read_api` and `read_repository` access.
 For self-managed GitLab, set `REVIEW_GITLAB_HOST` to the trusted HTTPS
 hostname (optionally with port) instead of `gitlab.com`. Use a token for that host.
 
 **Azure Repos** uses the [Azure DevOps Services Git API](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-requests/get-pull-request?view=azure-devops-rest-7.1).
-Sign in with `az login` or supply `AZURE_DEVOPS_EXT_PAT` with Code (Read)
-access. The token takes precedence. Older `org.visualstudio.com` links
+Sign in with [Azure CLI](https://learn.microsoft.com/en-us/azure/devops/repos/git/auth-overview?view=azure-devops)
+using `az login`, or set `AZURE_DEVOPS_EXT_PAT` to a personal access token
+with Code (Read) access. The token takes precedence. Older `org.visualstudio.com` links
 are translated to `dev.azure.com`. Azure DevOps Server installations are outside this adapter's scope.
 
 Both adapters look for an open request from the exact source branch and
@@ -206,8 +213,6 @@ and detached worktrees under `~/Worktrees/`. It passes credentials to the
 provider only during lookup and fetch. The launcher removes `GITLAB_TOKEN`
 and `AZURE_DEVOPS_EXT_PAT` from the editor environment. Remote sessions
 do not poll the provider. Reopen the URL to retrieve a newer revision.
-The GitLab and Azure adapters have offline coverage with simulated responses
-and local Git remotes. Live account verification is pending.
 
 ## Review your local branch
 
@@ -405,6 +410,7 @@ Customize bindings in `~/.config/rvim/lua/config/keymaps.lua`.
 ```sh
 make deps          # install or refresh locked native dependencies
 make test          # create a temporary fixture and run headless Neovim
+make demo          # create .demo once for the interactive walkthrough
 bin/rvim --demo --trust
 ```
 
