@@ -32,6 +32,7 @@ nvim ── optional personal setup             resolve refs and merge base
 | `libexec/github.py`, `libexec/providers.py` | Resolve GitHub, GitLab and Azure Repos branches and requests. |
 | `libexec/remote.py` | Fetch pinned commits and prepare clean detached worktrees. |
 | `libexec/update.py`, `libexec/site.sh` | Resolve stable distribution releases and select a dependency bundle for the installed code. |
+| `libexec/import_config.py` | Detect Neovim overrides and copy selected files into the ReviewVim profile without executing them. |
 | `libexec/install.sh`, `libexec/parsers.lua` | Install locked plugins, the native CodeDiff library, parsers and JS language tools. |
 | `nvim/init.lua` | Editor entry point, Git safeguards and early read-only controls. |
 | `nvim/lua/review/config/` | lazy.nvim bootstrap, review options, file monitoring and keymaps. |

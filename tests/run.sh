@@ -26,7 +26,7 @@ run() {
   printf '\n'
 }
 
-profile="$XDG_CONFIG_HOME/rvim"
+profile="$XDG_CONFIG_HOME/nvim"
 extensions="$XDG_DATA_HOME/rvim"
 mkdir -p "$profile/lua/config" "$profile/lua/plugins" "$extensions/lazy/example/plugin"
 echo 'vim.g.custom_plugin = true' > "$extensions/lazy/example/plugin/example.lua"
@@ -41,6 +41,9 @@ return {
   { "neovim/nvim-lspconfig", enabled = true, opts = { inlay_hints = { enabled = false } } },
 }
 EOF
+echo 'error("unexpected Neovim bootstrap")' > "$profile/init.lua"
+echo 'error("unexpected LazyVim bootstrap")' > "$profile/lua/config/lazy.lua"
+"$app/bin/rvim" --import-config --all
 echo 'vim.g.checkout_config = true; return {}' > "$repo/.lazy.lua"
 echo 'vim.g.checkout_config = true' > "$repo/.nvim.lua"
 echo 'vim.g.checkout_config = true' > "$repo/checkout_probe.lua"

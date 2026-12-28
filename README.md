@@ -85,8 +85,10 @@ Highlight a file to preview it, press `Tab` for the next change, or use
 
 ### Already use Neovim?
 
-ReviewVim keeps its settings in `~/.config/rvim`. Your existing `~/.config/nvim`
-and plugins stay untouched.
+On a fresh install, ReviewVim offers to copy your theme or selected settings
+from Neovim into `~/.config/rvim`. Press Enter to skip, or run
+[`rvim --import-config`](docs/guide.md#import-neovim-settings) anytime.
+Your original profile stays untouched. Run `rvim --setup` for missing plugins.
 
 ## Update ReviewVim
 

@@ -31,8 +31,9 @@ rvim --demo --trust
 Put `~/.local/bin` before `/usr/bin` in `PATH`. Check with `type -a rvim nvim`.
 macOS also ships a restricted Vim called `/usr/bin/rvim`, still available by
 absolute path. The installer uses symlinks to this checkout and refuses to
-replace existing commands. It creates empty profile directories as needed and
-preserves existing settings. Lua changes take effect on restart.
+replace existing commands. It creates profile directories as needed and
+offers to [import Neovim settings](#import-neovim-settings) on a fresh install.
+Lua changes take effect on restart.
 
 ### Update ReviewVim
 
@@ -72,6 +73,33 @@ installation.
 
 The fixture has two feature commits and a separate target-only commit. The
 three changed files should **not** include `target.md`. The errors are deliberate.
+
+## Import Neovim settings
+
+On a fresh install in a terminal, `make install` looks for settings in
+`~/.config/nvim`. Press `t` for files marked as themes, enter numbers like
+`1,3` to pick individual files, or press Enter to skip. Already installed?
+Run `rvim --import-config` to open the same picker.
+
+This is a one-time copy into `~/.config/rvim`. Both paths respect
+`XDG_CONFIG_HOME`. Existing files are skipped. Only choose files you trust.
+ReviewVim loads them as editor code, and a theme file can also configure
+other plugins. Run `rvim --setup` to install missing plugins, then restart.
+Use `rvim --clean` to start with the defaults if something breaks.
+
+```sh
+rvim --import-config --list                 # preview without copying
+rvim --import-config --theme                # copy detected theme files
+rvim --import-config --files lua/config/options.lua lua/plugins/ui.lua
+rvim --import-config --from ~/.config/nvim-work
+```
+
+The picker supports the Lua overrides below, `lua/plugins.lua`, LazyVim
+extras in `lazyvim.json`, and color files in `colors/` and `after/colors/`.
+It can convert a simple command like `vim.cmd.colorscheme("desert")` in
+`init.lua` or `colorscheme desert` in `init.vim` into a LazyVim theme setting.
+It skips startup files, plugin managers and lockfiles. Custom Lua modules,
+dynamic themes and plugins declared only in startup files may need manual setup.
 
 ## Optional customization
 

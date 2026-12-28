@@ -1,5 +1,21 @@
 # Release notes
 
+## v0.4.0
+
+Bring your Neovim theme and settings into ReviewVim. Fresh installs in a
+terminal now offer a picker when ReviewVim finds compatible settings.
+Press Enter to skip or run `rvim --import-config` anytime.
+
+- Preview available files with `rvim --import-config --list`. Choose the
+  detected theme files, individual files or all supported settings.
+- Import LazyVim extras, plugin specs, options, keymaps and autocommands.
+  ReviewVim also recognizes simple colorscheme commands in Neovim startup files.
+- Imports copy whole files into the separate ReviewVim profile. Your original
+  Neovim profile stays untouched and existing ReviewVim files are skipped.
+  Choose files you trust and run `rvim --setup` for missing plugins.
+
+Run `rvim --update`, restart ReviewVim and check `rvim --version`.
+
 ## v0.3.1
 
 Local reviews now follow the current `HEAD` by default. Committed edits

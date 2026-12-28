@@ -75,5 +75,11 @@ if requested. Keep credentials out of chat and shell history.
 
 ## Existing Neovim installations
 
-ReviewVim uses `~/.config/rvim`. Leave any existing Neovim and LazyVim
-profiles intact. No changes to `~/.config/nvim` are necessary.
+Leave existing Neovim and LazyVim profiles intact. If the installer finds
+a profile, skip the prompt with Enter and run `rvim --import-config --list`
+to preview the available files. Offer to import the theme or selected files.
+Only import files the user chooses. They can run code and may include other
+plugins. With their selection, use `rvim --import-config --theme` or
+`rvim --import-config --files lua/config/options.lua` with the requested paths.
+Existing files in `~/.config/rvim` are preserved. If plugins are missing,
+tell the user to run `rvim --setup` in a terminal.

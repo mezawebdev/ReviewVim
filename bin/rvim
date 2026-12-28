@@ -7,6 +7,7 @@ usage() {
 rvim [. | REVIEW_URL | OWNER/REPO#N | GROUP/PROJECT!N | N] [--base REF] [--trust] [--watch | --live | --snapshot]
       [--inline | --side-by-side] [--demo] [--clean]
 rvim --setup
+rvim --import-config [--list | --theme | --all | --files PATH ...] [--from DIR]
 rvim --update
 rvim --version
 
@@ -25,18 +26,24 @@ Remote reviews use a separate checkout under ~/Worktrees.
   --demo        Open the local fixture created by make demo
   --clean       Use only built-in ReviewVim defaults for this session
   --setup       Manage personal plugins and servers online, without a checkout
+  --import-config  Choose settings to copy from an existing Neovim profile
   --update      Install the latest stable ReviewVim release from its origin
 EOF
 }
 
 base='' mode=auto trust=0 layout='' demo=0 remote='' branch='' target='' name='' expected=''
 if [ "${1:-}" = --version ]; then
-  printf '%s\n' 'ReviewVim 0.3.1'
+  printf '%s\n' 'ReviewVim 0.4.0'
   exit 0
 fi
 script=$0
 if [ -L "$script" ]; then script=$(readlink "$script"); fi
 app=$(cd "$(dirname "$script")/.." && pwd -P)
+if [ "${1:-}" = --import-config ]; then
+  command -v python3 >/dev/null || die "config import needs Python 3"
+  shift
+  exec python3 -I "$app/libexec/import_config.py" "$@"
+fi
 if [ "${1:-}" = --update ]; then
   [ "$#" = 1 ] || die "--update must be used alone"
   command -v python3 >/dev/null || die "updates need Python 3"
