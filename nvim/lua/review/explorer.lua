@@ -268,7 +268,7 @@ local function find_tree(opts, ctx)
   if ctx.filter.meta.searching then return find end
   return function(append)
     local picker = ctx.picker
-    if items ~= picker.finder.items then return end
+    if picker.closed or items ~= picker.finder.items then return end
     -- Every scan can supersede the one carrying Snacks' initial follow hook.
     -- Restore the real path once the winning list is populated.
     if state.snapshot then
@@ -280,8 +280,21 @@ local function find_tree(opts, ctx)
       end))
     end
     find(function(item)
-      if items == ctx.picker.finder.items then append(item) end
+      if not picker.closed and items == picker.finder.items then append(item) end
     end)
+  end
+end
+
+-- The pinned Snacks finder checks self.task:aborted() in its completion
+-- callback. Its close() swaps in an idle task before a queued scan can
+-- finish, so keep the aborted task visible after this picker's teardown.
+local function closing_tree(picker)
+  local finder = picker.finder
+  if not finder:running() then return end
+  local task, close = finder.task, finder.close
+  function finder:close()
+    close(self)
+    self.task = task
   end
 end
 
@@ -305,7 +318,7 @@ function M.project(cwd, enter)
     if target then require("snacks.explorer.tree"):open(target) end
   end
   picker = Snacks.picker.explorer({
-    cwd = cwd, enter = enter, find = false, finder = find_tree, on_show = restore,
+    cwd = cwd, enter = enter, find = false, finder = find_tree, on_show = restore, on_close = closing_tree,
     on_change = function(p, item)
       if not item or not item.file or item.dir or not p:is_focused() then return end
       dashboard.preview(function()

@@ -87,7 +87,15 @@ local function watch()
   end)
   press("q")
   assert(api.nvim_get_current_win() == win and vim.fn.line(".") == 2 and vim.fn.getline(1) == "EDIT")
+  -- Keep the refresh queued until Snacks has torn down its matcher.
+  local async = require("snacks.picker.util.async")
+  local budget = async.BUDGET
+  async.BUDGET = 0
+  local picker = assert(Snacks.picker.get({ source = "explorer" })[1])
+  picker:find()
+  assert(picker.finder:running())
   require("review.explorer").changes(false)
+  vim.schedule(function() async.BUDGET = budget end)
   save("agent file", { "new" })
   save("original", { "edit", "two", "three" })
   await("atomic replacement + new file", function()
