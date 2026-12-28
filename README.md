@@ -83,4 +83,16 @@ Run `rvim .` in your Git checkout. Highlight a file to preview it, press
 ReviewVim keeps its settings in `~/.config/rvim`. Your existing `~/.config/nvim`
 and plugins stay untouched.
 
+## Update ReviewVim
+
+Run these commands from any directory to install the latest stable release
+and check the installed version. Restart ReviewVim afterward.
+
+```sh
+rvim --update
+rvim --version
+```
+
+If the updater says your checkout is ahead, try again after the next release.
+
 [User guide](docs/guide.md) · [Keyboard shortcuts](docs/guide.md#lazyvim-profile-and-keyboard) · [Release notes](CHANGELOG.md)
