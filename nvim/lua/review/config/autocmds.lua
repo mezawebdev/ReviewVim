@@ -20,6 +20,8 @@ local function watch_file(event)
       if vim.api.nvim_buf_is_loaded(buf) and stat and stat.type == "file" then
         vim.cmd("silent! checktime " .. buf)
       end
+      local state = require("review")
+      if state.request_scan then state.request_scan() end
     end, 100)
   end)
   if not started then return watcher:close() end

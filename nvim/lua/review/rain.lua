@@ -255,17 +255,26 @@ function M.toggle(state)
   api.nvim_win_set_hl_ns(win, ns)
   resize(view)
   local pending = {}
+  local last, last_live = now(), false
   local function receive(callback, ...)
     if not view.paused then return callback(...) end
     if #pending < 16 then table.insert(pending, { callback, ... }) end
   end
-  local function ripple(head) view.ripple, view.head = view.time, head end
+  local function ripple(head)
+    last_live = false
+    view.ripple, view.head = view.time, head
+    view.cards, view.searched, view.live_until = {}, {}, 0
+    view.page, view.due = nil, view.time
+    view.index = -1
+  end
   view.atlas = require("review.rain_feed").start(state,
     function(text) sample(view, text) end,
     function(...) receive(emit, view, ...) end,
-    function(head) receive(ripple, head) end)
+    function(head)
+      pending = {}
+      receive(ripple, head)
+    end)
   view.read = view.atlas.read
-  local last, last_live = now(), false
   local function pause()
     view.paused, view.selected = not view.paused, 1
     if not view.paused then

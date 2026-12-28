@@ -43,7 +43,7 @@ nvim ── optional personal setup             resolve refs and merge base
 | `nvim/lua/review/diff.lua` | Apply inline decorations to opened files, handle snapshot buffers and optional paired diffs. |
 | `nvim/lua/review/explorer.lua` | Full project explorer, optional changes-only tree and routing to the last active code pane. |
 | `nvim/lua/review/decorations.lua` | Shared status colors for CodeDiff and Snacks, including review-range changes in a clean checkout. |
-| `nvim/lua/review/git.lua` | Resolve the configured base, pin the commits and choose the review mode. |
+| `nvim/lua/review/git.lua` | Choose the review mode, resolve live comparisons and pin snapshot commits. |
 | `nvim/lua/review/changes.lua` | Read paths, modes and counts from Git and schedule local refreshes. |
 | `nvim/lua/review/activity.lua` | Track up to 100 local changes since the latest commit and reset when HEAD moves. |
 | `nvim/lua/review/history.lua` | Read the latest pinned commit and atomically store per-worktree event metadata under Neovim’s state directory. |
@@ -146,18 +146,22 @@ local review. Neovim uses the checkout's real paths and Git metadata directly.
 
 ## Why this diff
 
-`git merge-base <target SHA> <source SHA>` gives the original revision, excluding
-target-only work. The Git adapter compares that SHA with either the working
-tree or a second pinned commit. Only the working file has a real proposed-side
-URI for language servers. Local sessions watch by default. `--snapshot` selects the pinned source even
-when files on disk change. Remote reviews start with an isolated checkout.
+Local watch mode compares the working tree with the current `HEAD` by default.
+For branch reviews, `git merge-base <target SHA> <source SHA>` gives the
+original revision, excluding target-only work. The Git adapter compares that
+SHA with either the working tree or a second pinned commit. Only the
+working file has a real proposed-side URI for language servers. `--snapshot`
+selects the pinned source even when files on disk change. Remote reviews
+start with an isolated checkout.
 
 A single NUL-delimited Git diff supplies raw paths, modes, rename pairs and
 line counts. Blob reads retain final-newline information. Symlinks use
-virtual buffers with the target text. In watch mode a non-overlapping scan
-starts 1.5 seconds after the previous scan completes. `--live` skips the
-non-ignored untracked file scan. The editor keeps the original ancestor
-and refreshes the existing panes and trees without rebuilding the layout.
+virtual buffers with the target text. Saves to open files and changes to
+the worktree's HEAD, index or reflog trigger a fresh scan. A 1.5-second
+poll catches other edits and missed events. Scans never overlap.
+`--live` skips the non-ignored untracked file scan. The editor
+applies the range and its file list together, invalidating cached base
+blobs even if a partial commit leaves the working file and line counts intact.
 
 Recent Activity checks HEAD on every watch scan, even if the review diff
 hasn't changed. If HEAD differs from the review ancestor, a separate raw
@@ -197,9 +201,8 @@ The window-scoped namespace API is specific to the pinned Neovim version;
 
 When the initial comparison is empty, the project tree takes focus even
 in narrow terminals. Watch mode opens the first change in the original
-landing pane only while that pane is unused. A local checkout without a
-default comparison branch falls back to HEAD. Before the first commit,
-the tree opens for browsing without scheduling Git comparisons.
+landing pane only while that pane is unused. Before the first commit,
+the tree opens for browsing and the watcher waits for HEAD to exist.
 
 `Tab` changes files in the active pane; `H` and `L` cycle Bufferline.
 There is no special source tab. Pickers and jumps use normal window selection

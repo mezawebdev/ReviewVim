@@ -121,24 +121,29 @@ run as editor code. ReviewVim ignores checkout-local `.lazy.lua` and
 ## Watch an agent work
 
 Open a second terminal in **the same checkout or worktree the agent is editing**.
-Run `rvim .` to compare the working tree against the branch's merge base.
-Use `rvim --base HEAD` to start from the commit checked out when the session opens.
-This works even when the agent hasn't changed anything yet.
+Run `rvim .` to follow saved changes against the current local `HEAD`.
+The comparison includes staged and unstaged edits together, plus non-ignored
+new files. Use `rvim --base HEAD` to override a configured comparison branch.
+You can open the project before the agent starts.
 
 - With no changes, **All files** opens with keyboard focus at any terminal
   width. Press `Enter` to open a file or folder, or `Space ff` to find a file.
 - The first change opens beside the tree if the code pane is still unused.
   If you're reading a file, it stays open. Press `Tab` to visit the next
   change or `Space re` for the Changes tree.
-- Saved edits reload in open files. About every 1.5 seconds, ReviewVim checks
-  for additions, removals, renames, reverted changes and updated line counts.
-  The next check waits for the previous one to finish. Large repositories may take longer.
-- Recent Activity resets on each commit. The comparison keeps its original
-  merge base, so new local commits remain visible in Changes. Restart to
-  select a different base or after switching branches.
-  Unsaved editor changes and activity in other worktrees are invisible here.
+- Saves to open files and local Git commit events trigger a refresh.
+  ReviewVim also checks for changes about every 1.5 seconds to catch other
+  files and missed events. Large repositories may take longer.
+- A commit clears the edits it includes from Changes and the editor. A
+  partial commit leaves the remaining edits visible against the new commit.
+  ReviewVim also follows local branch switches. Recent Activity starts
+  fresh on each commit, even during a branch comparison.
+- To include committed work on your branch, run `rvim --base origin/main`
+  or choose another target. Changes then follows the merge base with that
+  target and keeps branch commits in view.
 - Watch includes non-ignored untracked files. Use `--live` for tracked files
   only, or `--snapshot` to exclude local edits and freeze the review.
+  Unsaved editor changes and activity in other worktrees are invisible here.
 
 ## Open a GitHub PR or branch
 
@@ -226,15 +231,16 @@ review --live --trust             # watch only tracked edits
 rvim --side-by-side               # opt into two code panes for this session
 ```
 
-`--base REF` wins over `branch.<name>.reviewBase`, `review.base`, `origin/HEAD`,
-then the first existing `origin/main`, `main`, `origin/master` or `master`.
+`--base REF` wins over `branch.<name>.reviewBase` and `review.base`.
 For example, `git config --local review.base origin/develop` sets a per-repo
-default. If no default branch is found, ReviewVim uses the current `HEAD`
-to watch local edits. You can browse a new repository before its first
-commit. Reopen it after committing to start watching changes.
+default. Without an explicit or configured base, local watch mode follows
+`HEAD`. You can browse before the first commit and watching starts automatically
+once that commit exists. For `--snapshot`, the default target is `origin/HEAD`,
+then the first available `origin/main`, `main`, `origin/master`, `master` or `HEAD`.
 Without a remote source, `rvim` uses local refs and the current checkout.
 To refresh remote-tracking refs first, run `git fetch origin`.
-The base is the **target** of the comparison, not the feature branch.
+To keep a specific starting point while watching edits, pass its commit SHA
+with `--base`.
 
 | Local mode | Proposed code | Behavior |
 | --- | --- | --- |
@@ -289,8 +295,9 @@ The statusline shows `REVIEW` in normal mode, the source branch or detached
 commit → base, the file and the project. Linked checkouts show `WT: <directory>`
 and keep the project name when space allows. Click the project or worktree
 label or press `Space rh` to see the full paths, refs, commits and trust state.
-When reviewing local edits against the same branch, `main (local) → main`
-distinguishes the working files from the committed branch tip.
+For local edits, `main (local) → HEAD` compares the working files to the
+current commit. With `--base main` on that branch, the label reads
+`main (local) → main`.
 
 ReviewVim opens the Explorer and editor above Recent Activity and Blast Radius
 by default, even in a small terminal. Explorer and Recent Activity share

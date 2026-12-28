@@ -19,7 +19,7 @@ local function revision(file, base, lines, eol)
   api.nvim_buf_set_name(buf, "review://" .. label .. "/" .. path)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].endofline = eol == true
-  if (base and file.old_mode or file.mode) ~= "120000" then
+  if not file.missing and (base and file.old_mode or file.mode) ~= "120000" then
     vim.bo[buf].filetype = vim.filetype.match({ filename = path, buf = buf }) or ""
   end
   require("review.audit").lock(buf)
@@ -437,17 +437,25 @@ function M.update()
   end
   for _, win in ipairs(api.nvim_list_wins()) do
     local buf = api.nvim_win_get_buf(win)
-    local file = state.by_path[state.path(buf)]
+    local current = state.path(buf)
+    local file = state.by_path[current]
     local path = vim.b[buf].review_path
-    if not file and path and not vim.b[buf].review_base then
-      -- A restored file can disappear from the change list altogether.
-      local full = state.root .. "/" .. path
-      local stat = vim.uv.fs_lstat(full)
-      if stat and stat.type == "file" then
+    if not file and current and not vim.b[buf].review_base then
+      local full = state.root .. "/" .. current
+      local stat, _, err = vim.uv.fs_lstat(full)
+      if path and stat and stat.type == "file" then
+        -- A restored file can disappear from the change list altogether.
         local restored = vim.fn.bufadd(full)
         vim.bo[restored].buflisted = true
         api.nvim_win_set_buf(win, restored)
         vim.cmd("silent! checktime " .. restored)
+      elseif err == "ENOENT" and not vim.b[buf].review_missing and not vim.bo[buf].modified then
+        -- A deletion and its commit can both land between scans. Never
+        -- leave the old text on screen as if it were the clean checkout.
+        local absent = revision({ path = current, missing = true }, false, { "File absent from checkout: " .. current })
+        vim.b[absent].review_missing = true
+        vim.bo[absent].bufhidden = "wipe"
+        api.nvim_win_set_buf(win, absent)
       end
     elseif file and not vim.b[buf].review_base and (virtual(file) ~= (path ~= nil)
       or (path and file.buf ~= buf)) then

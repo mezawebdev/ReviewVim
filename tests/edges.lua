@@ -132,6 +132,13 @@ local function watch()
   local log = table.concat(api.nvim_buf_get_lines(0, 0, -1, false))
   assert(log:find("Reverted +original") and log:find("Deleted +agent file") and not log:find("ignore-me", 1, true), log)
   press("<Esc>")
+  save("original", { "committing" })
+  await("dirty before commit", function() return marked() and state.by_path.original end)
+  local result = vim.system({ "git", "commit", "-qam", "commit watched file" }):wait()
+  assert(result.code == 0, result.stderr)
+  await("explicit HEAD follows commit", function()
+    return #state.files == 0 and not marked() and vim.fn.getline(1) == "committing"
+  end)
 end
 
 vim.schedule(function()

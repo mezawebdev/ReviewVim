@@ -2,6 +2,7 @@ local M = {}
 local store = require("review.history")
 local history, panels = {}, {}
 local previous, head, cache = {}, nil, nil
+local branch, base
 local colors = {
   Added = "Added", Modified = "Changed", Deleted = "Removed", Renamed = "Special", Reverted = "Comment",
 }
@@ -39,8 +40,8 @@ local function redraw(state, opening, initial_width)
     if panel.valid() then
       local width = panel == opening and initial_width or vim.api.nvim_win_get_width(panel.win)
       if #history == 0 then
-        local message = state.watch and "Waiting for saved changes…"
-          or not state.head and "Waiting for the first commit."
+        local message = not state.head and "Waiting for the first commit."
+          or state.watch and "Waiting for saved changes…"
           or "No changes in the latest commit."
         if width < 30 then message = state.watch and "Waiting…" or "No activity." end
         panel.draw({ { text = "  " .. message, hl = "Comment" } })
@@ -95,8 +96,10 @@ end
 -- Compare against the last local diff, independently of the review range.
 -- Reset before recording edits so a commit never looks like a mass revert.
 function M.update(state, tip, edits)
-  local initial = not head
+  local initial = branch ~= state.branch or base ~= state.base
   if initial then
+    branch, base = state.branch, state.base
+    previous = {}
     cache = store.path(state)
     history, head = store.load(cache, colors)
     if head == tip then

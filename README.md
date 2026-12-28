@@ -74,8 +74,10 @@ rvim --version
 
 ## Start reviewing
 
-Run `rvim .` in your Git checkout. Highlight a file to preview it, press
-`Tab` for the next change, or use `Space rh` for help. Quit with `Space qq`.
+Run `rvim .` in your Git checkout to follow uncommitted changes. Committed
+edits clear automatically. To include branch commits, use `rvim --base origin/main`.
+Highlight a file to preview it, press `Tab` for the next change, or use
+`Space rh` for help. Quit with `Space qq`.
 
 - For [GitHub reviews](docs/guide.md#open-a-github-pr-or-branch), install the
   [GitHub CLI](https://cli.github.com/) and run `gh auth login` first.

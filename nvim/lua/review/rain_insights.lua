@@ -224,7 +224,7 @@ function M.start(state, git, read)
     end)
   end
   atlas.refresh = refresh
-  refresh(state.activity_head or state.head)
+  refresh(state.head)
 
   function atlas.related(path, lines, done)
     local name

@@ -76,7 +76,12 @@ local function check()
     expect({ "second" })
     commit("second")
     expect({ "Waiting for saved changes…" })
-    assert(state.by_path.first and state.by_path.second, "commit changed the pinned review")
+    assert(state.by_path.first and state.by_path.second, "configured branch comparison lost committed work")
+    -- The configured base catches up without another change to HEAD.
+    local advance = vim.system({ "git", "update-ref", "refs/heads/main", "HEAD" }):wait()
+    assert(advance.code == 0, advance.stderr)
+    assert(vim.wait(6000, function() return state.ancestor == state.head and #state.files == 0 end),
+      "comparison still using the old target")
     return
   end
   error(scenario)

@@ -107,9 +107,7 @@ echo "Project overview" > README.md
 echo "Existing file" > example.txt
 export REVIEW_TEST="$app/tests/session.lua"
 columns=80
-run unborn REVIEW_CLEAN=1
-git add .
-git commit -qm initial
+run unborn REVIEW_CLEAN=1 REVIEW_WRITER="$temp/browse"
 run browse REVIEW_CLEAN=1 REVIEW_WRITER="$temp/browse"
 run local_label REVIEW_CLEAN=1 REVIEW_BASE=trunk
 
@@ -162,3 +160,22 @@ echo "committed" > second
 run reverted REVIEW_CLEAN=1
 run commit_while_watching REVIEW_CLEAN=1 REVIEW_WRITER="$temp/history"
 run after_commit REVIEW_CLEAN=1
+
+# A local feature branch can be ahead of origin/main even with a clean checkout.
+mkdir "$temp/watch-head"
+cd "$temp/watch-head"
+git init -q -b main --template=
+git config user.name "Review fixture"
+git config user.email fixture@example.invalid
+echo "initial" > tracked.txt
+git add tracked.txt
+git commit -qm initial
+git update-ref refs/remotes/origin/main HEAD
+git switch -qc feature
+echo "baseline" > tracked.txt
+git commit -qam baseline
+echo "committed" > tracked.txt
+git add tracked.txt
+echo "remaining" > tracked.txt
+export REVIEW_TEST="$app/tests/watch_head.lua"
+run watch_head REVIEW_CLEAN=1 REVIEW_WRITER="$temp/watch-head"

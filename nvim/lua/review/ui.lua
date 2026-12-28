@@ -72,7 +72,8 @@ function M.statusline(state, sections)
     local width = math.floor(vim.o.columns * 0.20)
     local source = compact(state.branch, width)
     if not state.base then return source end
-    if state.branch == state.base and not state.remote and not state.snapshot and #state.files > 0 then
+    local local_base = state.branch == state.base or state.base == "HEAD"
+    if local_base and not state.remote and not state.snapshot and #state.files > 0 then
       source = source .. " (local)"
     end
     local base = state.base

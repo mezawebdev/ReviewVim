@@ -32,17 +32,27 @@ end
 
 local started = false
 
-local function ready(err, files, activity_head, edits)
+local function ready(err, files, range, edits)
   if err then
     if started then return vim.notify("Review refresh failed: " .. err, vim.log.levels.WARN) end
     return landing("Git diff failed: " .. err)
   end
   local diff, explorer = require("review.diff"), require("review.explorer")
-  local changed = #files ~= #M.files
+  local old_head = M.head
+  local rebased = range and range.ancestor ~= M.ancestor
+  local changed = rebased or #files ~= #M.files
+  if range then
+    changed = changed or range.head ~= M.head or range.branch ~= M.branch
+    for key, value in pairs(range) do M[key] = value end
+    if not old_head then api.nvim_exec_autocmds("User", { pattern = "ReviewGitReady", modeline = false }) end
+  end
   local by_path = {}
   for i, file in ipairs(files) do
     local old = M.by_path[file.path]
-    if old and old.status == file.status and old.mode == file.mode and old.old_path == file.old_path
+    -- A partial commit can replace the base blob without changing any
+    -- worktree metadata or even the number of inserted and deleted lines.
+    if not rebased and old and old.status == file.status and old.mode == file.mode
+      and old.old_mode == file.old_mode and old.old_path == file.old_path
       and old.link == file.link and old.stamp == file.stamp and vim.deep_equal(old.line_stats, file.line_stats) then
       if old.index ~= i then changed = true end
       files[i] = old
@@ -53,13 +63,12 @@ local function ready(err, files, activity_head, edits)
     by_path[file.path] = files[i]
   end
   if started and M.watch then diff.checktime() end
-  if M.watch then
-    require("review.activity").update(M, activity_head, edits)
-    if M.on_head and activity_head ~= M.activity_head then M.on_head(activity_head) end
-    M.activity_head = activity_head
+  if range then
+    require("review.activity").update(M, range.head, edits)
+    if M.on_head and range.head ~= old_head then M.on_head(range.head) end
   end
   if started and not changed then return end
-  if M.on_scan then M.on_scan(files, by_path, not started) end
+  if M.on_scan then M.on_scan(files, by_path, not started or old_head ~= M.head) end
   M.files, M.by_path = files, by_path
   M.status = nil
   require("review.decorations").index(files)
@@ -67,7 +76,7 @@ local function ready(err, files, activity_head, edits)
   if #files == 0 then
     local message = M.head and ((M.snapshot and "No committed changes against " or "No changes against ") .. M.base)
       or "Browsing project before the first commit"
-    landing(message .. (M.watch and "\nWatching for saved changes…" or ""))
+    landing(message .. (M.head and M.watch and "\nWatching for saved changes…" or ""))
   end
   local initial = not started
   if started then
@@ -95,9 +104,10 @@ local function ready(err, files, activity_head, edits)
 end
 
 local function compare()
-  if not M.head then return ready(nil, {}) end
-  api.nvim_exec_autocmds("User", { pattern = "ReviewGitReady", modeline = false })
-  landing("Opening " .. M.branch .. " → " .. M.base .. "…")
+  if M.head then
+    api.nvim_exec_autocmds("User", { pattern = "ReviewGitReady", modeline = false })
+    landing("Opening " .. M.branch .. " → " .. M.base .. "…")
+  end
   require("review.changes").start(M, ready)
 end
 

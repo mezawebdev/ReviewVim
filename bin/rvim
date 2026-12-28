@@ -15,7 +15,7 @@ GitLab MRs and Azure Repos PRs are experimental.
 Remote reviews use a separate checkout under ~/Worktrees.
   --pr N, --mr N  Open a review by number using the current origin
   --branch NAME Review a branch from the current origin
-  --base REF    Override the target (branch name for remote reviews)
+  --base REF    Compare against another target (local watches default to HEAD)
   --trust       Enable language servers and local validation for this session
   --watch       Follow saved edits and non-ignored new files (local default)
   --live        Follow tracked edits only
@@ -31,7 +31,7 @@ EOF
 
 base='' mode=auto trust=0 layout='' demo=0 remote='' branch='' target='' name='' expected=''
 if [ "${1:-}" = --version ]; then
-  printf '%s\n' 'ReviewVim 0.3.0'
+  printf '%s\n' 'ReviewVim 0.3.1'
   exit 0
 fi
 script=$0

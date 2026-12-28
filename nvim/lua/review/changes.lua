@@ -82,8 +82,9 @@ local function annotate(state, files)
   end
 end
 
-local function activity(state, head, files, done)
-  if head == state.ancestor then return done(nil, files, head, files) end
+local function activity(state, range, files, done)
+  local head = range.head
+  if head == range.ancestor then return done(nil, files, range, files) end
   vim.system({ "git", "diff", "--no-ext-diff", "--no-textconv", "--raw", "-z", "-M", head, "--" },
     { cwd = state.root }, vim.schedule_wrap(function(res)
       if res.code ~= 0 then return done(res.stderr) end
@@ -93,12 +94,12 @@ local function activity(state, head, files, done)
       for _, file in ipairs(files) do
         if file.status == "??" then edits[#edits + 1] = file end
       end
-      done(nil, files, head, edits)
+      done(nil, files, range, edits)
     end))
 end
 
-local function scan(state, done)
-  local cmd = { "git", "diff", "--no-ext-diff", "--no-textconv", "--raw", "--numstat", "-z", "-M", state.ancestor }
+local function scan(state, range, done)
+  local cmd = { "git", "diff", "--no-ext-diff", "--no-textconv", "--raw", "--numstat", "-z", "-M", range.ancestor }
   if state.snapshot then cmd[#cmd + 1] = state.head end
   cmd[#cmd + 1] = "--"
   vim.system(cmd, { cwd = state.root }, vim.schedule_wrap(function(res)
@@ -115,33 +116,88 @@ local function scan(state, done)
   end))
 end
 
--- Schedule the next scan only after the previous one completes. This bounds
--- work in large repos and avoids a recursive watcher for every directory.
+-- The worktree's HEAD reflog normally changes on a commit, even when
+-- the file and index timestamps don't. Poll as well for edits, disabled
+-- reflogs and missed events. Never run two comparisons concurrently.
 function M.start(state, update)
-  local stopped, last_error = false, nil
-  local function tick()
+  if not state.watch then return scan(state, state, update) end
+  local stopped, busy, head_changed, file_changed = false, false, false, false
+  local last_error
+  local timer, watches = vim.uv.new_timer(), {}
+  local tick
+  local function schedule(ms)
     if stopped then return end
-    local function finish(err, files, head, edits)
-      if stopped then return end
-      if not err or last_error ~= err then update(err, files, head, edits) end
-      last_error = err
-      if state.watch then vim.defer_fn(tick, 1500) end
-    end
-    if not state.watch then return scan(state, finish) end
-    -- A commit can move HEAD without touching the files. Read it first so
-    -- observations made before a commit never enter the next commit's feed.
-    vim.system({ "git", "rev-parse", "--verify", "HEAD" }, { cwd = state.root }, vim.schedule_wrap(function(ref)
-      if stopped then return end
-      if ref.code ~= 0 then return finish(ref.stderr) end
-      local head = vim.trim(ref.stdout)
-      scan(state, function(err, files)
-        if stopped then return end
-        if err then return finish(err) end
-        activity(state, head, files, finish)
-      end)
-    end))
+    timer:start(ms, 0, vim.schedule_wrap(tick))
   end
-  vim.api.nvim_create_autocmd("VimLeavePre", { once = true, callback = function() stopped = true end })
+  tick = function()
+    if stopped then return end
+    if busy then file_changed = true return end
+    busy, file_changed = true, false
+    local function finish(err, files, range, edits)
+      if stopped then return end
+      busy = false
+      -- A ref moved mid-scan. Don't publish results for the previous tip.
+      if head_changed then
+        head_changed = false
+        return schedule(50)
+      end
+      schedule(file_changed and 50 or 1500)
+      if not err or last_error ~= err then update(err, files, range, edits) end
+      last_error = err
+    end
+    vim.system({ "git", "rev-parse", "HEAD", "--symbolic-full-name", "HEAD" }, { cwd = state.root },
+      vim.schedule_wrap(function(ref)
+        if stopped then return end
+        if ref.code ~= 0 then
+          if not state.head then return finish(nil, {}) end
+          return finish(ref.stderr)
+        end
+        local head, name = ref.stdout:match("^(%x+)\n([^\n]+)")
+        if not head then return finish("Cannot resolve HEAD") end
+        local branch = name:match("^refs/heads/(.+)")
+        require("review.git").range(state, head, branch, function(err, range)
+          if stopped then return end
+          if err then return finish(err) end
+          scan(state, range, function(scan_err, files)
+            if stopped then return end
+            if scan_err then return finish(scan_err) end
+            activity(state, range, files, finish)
+          end)
+        end)
+      end))
+  end
+  -- The existing buffer watchers also catch file replacements. Finish
+  -- in-flight work on a busy checkout so continuous saves cannot starve it.
+  state.request_scan = function()
+    if busy then file_changed = true else schedule(10) end
+  end
+  local function watch(dir)
+    if stopped or watches[dir] then return end
+    local handle = vim.uv.new_fs_event()
+    if not handle then return end
+    local ok = handle:start(dir, {}, function(err, path)
+      if err or stopped then return end
+      -- The logs directory may first appear on the initial commit.
+      if dir == state.git_dir and path == "logs" then
+        watch(dir .. "/logs")
+      elseif dir == state.git_dir and path == "index" then
+        -- Staging can change the path list without touching a working file.
+        return state.request_scan()
+      elseif path ~= "HEAD" then return end
+      if busy then head_changed = true else schedule(80) end
+    end)
+    if ok then watches[dir] = handle else handle:close() end
+  end
+  if state.git_dir then
+    watch(state.git_dir)
+    watch(state.git_dir .. "/logs")
+  end
+  vim.api.nvim_create_autocmd("VimLeavePre", { once = true, callback = function()
+    stopped = true
+    state.request_scan = nil
+    timer:close()
+    for _, handle in pairs(watches) do handle:close() end
+  end })
   tick()
 end
 

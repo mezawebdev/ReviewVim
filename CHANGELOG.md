@@ -1,5 +1,21 @@
 # Release notes
 
+## v0.3.1
+
+Local reviews now follow the current `HEAD` by default. Committed edits
+clear from the Explorer and editor without a restart. After a partial
+commit, the diff shows what remains against the new commit.
+
+- Saves to open files and Git events trigger a refresh. A periodic check
+  catches other edits and missed events.
+- ReviewVim follows branch switches and starts tracking edits after the
+  first commit in a new repository.
+- To include committed branch changes, use `rvim --base origin/main` or
+  configure a review base. To override that setting and follow only local
+  edits, use `rvim --base HEAD`. Snapshot reviews stay pinned.
+
+Run `rvim --update`, restart ReviewVim and check `rvim --version`.
+
 ## v0.3.0
 
 Press `Space rm` to try **Code Rain**, a full-screen view that uses your

@@ -75,6 +75,8 @@ function M.start(state, sample, emit, ripple)
   end
 
   local function scan(files, by_path, initial)
+    -- A checkout or commit establishes a new baseline, not a batch of saves.
+    if initial then saved, recent = {}, {} end
     local previous = state.by_path
     local function update(path, file)
       local prior = previous[path]
@@ -93,8 +95,9 @@ function M.start(state, sample, emit, ripple)
       elseif file.status == "A" or file.status == "??" or file.status == "C" then
         changes(path, "", after, emit)
       elseif after and vim.tbl_count(jobs) < 8 then
+        local head = state.head
         git({ "git", "cat-file", "blob", state.ancestor .. ":" .. (file.old_path or path) }, function(base, ok)
-          if ok then changes(path, base, after, emit) end
+          if ok and head == state.head then changes(path, base, after, emit) end
         end)
       end
     end
