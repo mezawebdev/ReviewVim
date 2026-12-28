@@ -5,11 +5,11 @@ app=$(cd "$(dirname "$0")/.." && pwd -P)
 export NVIM_APPNAME=rvim
 . "$app/libexec/site.sh"
 site=$REVIEW_SITE
-for cmd in nvim git curl node npm rg fd cc; do
+for cmd in git curl node npm rg cc; do
   command -v "$cmd" >/dev/null || { echo "Missing required command: $cmd" >&2; exit 1; }
 done
-nvim --clean --headless -c 'if !has("nvim-0.12") | echoerr "Neovim 0.12+ required" | cquit | endif' -c qa
-
+platform=macos
+ext=dylib
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
     arch=arm64
@@ -21,7 +21,25 @@ case "$(uname -s)-$(uname -m)" in
     ts_sum=453ba0fee336703215130066b346b12912b15146bedb9fe16d72dbc02b2bdc10
     diff_sum=5c8b544f1cf342756196bcccf93883b1fc8a491e90d4bd69bd6a9ca967745b2b
     ;;
-  *) echo "ReviewVim currently supports Apple Silicon and Intel Macs" >&2; exit 1 ;;
+  Linux-aarch64|Linux-arm64)
+    platform=linux
+    ext=so
+    arch=arm64
+    nvim_arch=arm64
+    nvim_sum=ceb7e88c6b681f0515d135dcdfad54f5eb4373b25ce6172197cd9a69c758063f
+    ts_sum=e6f441fac912f570d5acb20102207d72ed7dd45ce4f14db6396e1a72efbbb1e5
+    diff_sum=518bb3afa70c155b56972132c2eef574d4183663685dbcbf57e1acdc4f976a20
+    ;;
+  Linux-x86_64)
+    platform=linux
+    ext=so
+    arch=x64
+    nvim_arch=x86_64
+    nvim_sum=012bf3fcac5ade43914df3f174668bf64d05e049a4f032a388c027b1ebd78628
+    ts_sum=7e2749220beb2aa6cfdde777b71539bd6dfbbcaf6ad5ecf5c2fe19eeeabb2c6e
+    diff_sum=8ba9d355a947a034a7822ab9557304a75c15f4bd5c7ecb09b8678a4c39b11afe
+    ;;
+  *) echo "ReviewVim supports macOS and Linux on x86_64 and ARM64" >&2; exit 1 ;;
 esac
 
 if [ "${1:-}" = --if-missing ] && [ -f "$site/.ready" ] &&
@@ -34,10 +52,33 @@ cd "$site"
 temp=$(mktemp -d "$site/install.XXXXXXXX")
 trap 'rm -rf "$temp"' EXIT
 
+verify() {
+  digest=$(/usr/bin/openssl dgst -sha256 -r "$2") || return 1
+  [ "${digest%% *}" = "$1" ]
+}
+
 fetch() {
   curl -fsSL --retry 3 "$1" -o "$temp/download"
-  echo "$2  $temp/download" | shasum -a 256 -c - >/dev/null
+  verify "$2" "$temp/download" || { echo "Checksum mismatch: $1" >&2; exit 1; }
 }
+
+# Debian and Ubuntu package fd as fdfind. Keep the alias private to rvim.
+if ! command -v fd >/dev/null; then
+  command -v fdfind >/dev/null || { echo "Missing required command: fd or fdfind" >&2; exit 1; }
+  ln -s "$(command -v fdfind)" bin/fd
+fi
+
+has_nvim() {
+  command -v nvim >/dev/null && nvim --clean --headless -c 'if !has("nvim-0.12") | cquit | endif' -c qa
+}
+
+# Distribution packages on Linux can lag several Neovim releases.
+if ! has_nvim && [ "$platform" = linux ]; then
+  fetch "https://github.com/neovim/neovim/releases/download/v0.12.4/nvim-linux-$nvim_arch.tar.gz" "$nvim_sum"
+  tar xzf "$temp/download" -C "$temp"
+  mv "$temp/nvim-linux-$nvim_arch" "$site/nvim"
+fi
+has_nvim || { echo "Neovim 0.12+ required" >&2; exit 1; }
 
 plugin() {
   name=${2:-${1##*/}}
@@ -80,13 +121,13 @@ plugin neovim/nvim-lspconfig
 plugin mfussenegger/nvim-lint
 plugin nvim-treesitter/nvim-treesitter
 
-lib=lazy/codediff.nvim/libvscode_diff_4.2.2.dylib
-if ! echo "$diff_sum  $lib" | shasum -a 256 -c - >/dev/null 2>&1; then
-  fetch "https://github.com/esmuellert/codediff.nvim/releases/download/v4.2.2/libvscode_diff_macos_${arch}_4.2.2.dylib" "$diff_sum"
+lib="lazy/codediff.nvim/libvscode_diff_4.2.2.$ext"
+if ! verify "$diff_sum" "$lib" 2>/dev/null; then
+  fetch "https://github.com/esmuellert/codediff.nvim/releases/download/v4.2.2/libvscode_diff_${platform}_${arch}_4.2.2.$ext" "$diff_sum"
   mv "$temp/download" "$lib"
 fi
 if [ ! -x bin/tree-sitter ] || ! bin/tree-sitter --version | grep -q '^tree-sitter 0\.27\.3 '; then
-  fetch "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.3/tree-sitter-macos-$arch.gz" "$ts_sum"
+  fetch "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.3/tree-sitter-$platform-$arch.gz" "$ts_sum"
   gzip -dc "$temp/download" > "$temp/tree-sitter"
   chmod +x "$temp/tree-sitter"
   mv "$temp/tree-sitter" bin/
@@ -96,5 +137,5 @@ if ! cmp -s "$app/libexec/package-lock.json" tools/package-lock.json ||
   cp "$app/libexec/package.json" "$app/libexec/package-lock.json" tools/
   npm ci --prefix "$site/tools" --ignore-scripts --no-audit --no-fund
 fi
-PATH="$site/bin:$PATH" nvim --clean --headless -l "$app/libexec/parsers.lua"
+nvim --clean --headless -l "$app/libexec/parsers.lua"
 touch "$site/.ready"

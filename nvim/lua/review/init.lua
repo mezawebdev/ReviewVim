@@ -13,7 +13,7 @@ local function landing(message)
   local buf = M.landing
   if not api.nvim_buf_is_valid(buf) then return end
   vim.bo[buf].modifiable = true
-  local lines = { "", "   Review Vim    /    " .. M.name, "" }
+  local lines = { "", "   ReviewVim    /    " .. M.name, "" }
   for _, line in ipairs(vim.split(message, "\n", { plain = true })) do
     table.insert(lines, "   " .. line)
   end

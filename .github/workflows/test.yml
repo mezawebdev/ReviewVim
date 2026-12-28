@@ -1,4 +1,4 @@
-name: Review Vim tests
+name: ReviewVim tests
 on:
   push:
   pull_request:
@@ -8,7 +8,11 @@ permissions:
 
 jobs:
   integration:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +21,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install editor and search tools
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
         run: brew install neovim ripgrep fd
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git curl ca-certificates openssl ripgrep fd-find libgomp1 python3
+      - name: Verify the launchers
+        run: |
+          make install
+          ~/.local/bin/rvim --version
+          ~/.local/bin/review --help
       - name: Run provider, updater and headless tests
         run: make test

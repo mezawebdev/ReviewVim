@@ -10,7 +10,7 @@ rvim --setup
 rvim --update
 rvim --version
 
-Review Vim opens a local checkout, GitHub PR, GitLab MR or Azure Repos PR.
+ReviewVim opens a local checkout, GitHub PR, GitLab MR or Azure Repos PR.
 Remote reviews use a separate checkout under ~/Worktrees.
   --pr N, --mr N  Open a review by number using the current origin
   --branch NAME Review a branch from the current origin
@@ -22,15 +22,15 @@ Remote reviews use a separate checkout under ~/Worktrees.
   --inline      Show additions and deletions in one code pane (default)
   --side-by-side  Show the original and proposed files in separate panes
   --demo        Open the local fixture created by make demo
-  --clean       Use only built-in Review Vim defaults for this session
+  --clean       Use only built-in ReviewVim defaults for this session
   --setup       Manage personal plugins and servers online, without a checkout
-  --update      Install the latest stable Review Vim release from its origin
+  --update      Install the latest stable ReviewVim release from its origin
 EOF
 }
 
 base='' mode=auto trust=0 layout='' demo=0 remote='' branch='' target='' name='' expected=''
 if [ "${1:-}" = --version ]; then
-  printf '%s\n' 'Review Vim 0.1.0'
+  printf '%s\n' 'ReviewVim 0.1.0'
   exit 0
 fi
 script=$0

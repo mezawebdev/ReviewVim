@@ -47,7 +47,7 @@ function M.info(state, keys)
     row(keys.quit, "Quit review"),
   })
   vim.lsp.util.open_floating_preview(lines, "text", {
-    border = "rounded", title = " Review Vim ", focus_id = "review-help", max_width = math.min(100, vim.o.columns - 6), wrap = true,
+    border = "rounded", title = " ReviewVim ", focus_id = "review-help", max_width = math.min(100, vim.o.columns - 6), wrap = true,
   })
 end
 

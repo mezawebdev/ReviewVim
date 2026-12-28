@@ -1,4 +1,4 @@
-# A first walk through Review Vim
+# A first walk through ReviewVim
 
 Start with one question: **how can `Price.vue` show a deleted line and still
 know where the TypeScript function `price` is defined?** We'll follow the
@@ -24,12 +24,12 @@ plugins, settings and code that tells Neovim how to behave at startup.
 | --- | --- |
 | `lazy.nvim` | The plugin manager. Reads plugin descriptions, combines settings and loads plugins. |
 | LazyVim | An upstream distribution. Supplies navigation, search, keybindings, UI and language tooling defaults. |
-| Review Vim | Builds on LazyVim. Adds Git comparisons, read-only files and review controls. |
+| ReviewVim | Builds on LazyVim. Adds Git comparisons, read-only files and review controls. |
 | `~/.config/rvim/` | Your choices, such as the theme and additional language servers. |
 
 The [Makefile](../Makefile) links both `rvim` and `review` to
 [`bin/rvim`](../bin/rvim). That small shell script changes to the repository
-root and starts the same `nvim` you use for editing, with two important choices:
+root and starts Neovim with two important choices:
 
 - `NVIM_APPNAME=rvim` gives this process its own configuration, data and cache
   directories. Plain `nvim` still has its usual profile.
@@ -63,7 +63,7 @@ of folders it searches for editor code. The startup file puts this repo's
 The last row explains the two `init.lua` files. One boots the editor. The
 other is the entry point for a Lua module named `review`.
 
-## 3. Find the point where LazyVim and Review Vim meet
+## 3. Find the point where LazyVim and ReviewVim meet
 
 In [`config/lazy.lua`](../nvim/lua/review/config/lazy.lua), start at `local spec`:
 

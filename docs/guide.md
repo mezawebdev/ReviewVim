@@ -1,33 +1,30 @@
-# Review Vim guide
+# ReviewVim guide
 
-[Quick install](../README.md#install-on-macos) · [Keyboard shortcuts](#lazyvim-profile-and-keyboard) · [Updating](#update-review-vim)
+[Quick install](../README.md#install) · [Keyboard shortcuts](#lazyvim-profile-and-keyboard) · [Updating](#update-reviewvim)
 
-Watch a local checkout or review a GitHub PR, GitLab merge request or Azure Repos PR in a read-only workspace.
-`rvim` runs your native Neovim with a separate LazyVim profile,
-with a full project tree and a cumulative inline diff. By default you
-review the real file, with removed lines displayed above their replacements.
-`review` is the same launcher. Use `nvim` for editing with your existing
-configuration, plugins, cache and state.
+ReviewVim is a standalone terminal app for reviewing code on macOS and Linux.
+Run `rvim .` inside a Git checkout to browse the project and follow saved
+changes. The editor shows removed lines above their replacements. The
+`review` command works the same way as `rvim`.
 
-![Default Review Vim demo with a full file tree, highlighted changes, Vue inline diff and TypeScript diagnostic](map/default.png)
+![Default ReviewVim demo with a full file tree, highlighted changes, Vue inline diff and TypeScript diagnostic](map/default.png)
 
 **Local reviews watch saved changes by default.** Remote reviews use isolated worktrees.
 Read about the [architecture and roadmap](architecture.md).
 New to Lua or Neovim distributions? Start with [the guided code tour](tour.md)
 or open [the interactive project map](map/index.html) in a browser.
 
-## Install on macOS
+## Install
 
-Start with the [install instructions](../README.md#install-on-macos). The commands below run from your Review Vim clone.
+Follow the [macOS or Linux instructions](../README.md#install).
+The installer sets up LazyVim and the review plugins for you. Updates and
+remote reviews use Python 3.9+. GitHub reviews also need GitHub CLI
+(`gh auth login`).
 
-Use Neovim 0.12+, Git, Node.js with npm, ripgrep, fd and the Xcode Command
-Line Tools (Make and a C compiler). Updates and remote reviews need Python 3.9+.
-GitHub reviews also need GitHub CLI (`gh auth login`). Apple Silicon and Intel
-Macs are supported.
+To try the demo, run these commands from your ReviewVim clone.
 
 ```sh
-make install       # install pinned dependencies and link ~/.local/bin/{rvim,review}
-make demo          # once: create a separate, ignored Git repository in .demo
+make demo
 rvim --demo --trust
 ```
 
@@ -37,13 +34,13 @@ absolute path. The installer uses symlinks to this checkout and refuses to
 replace existing commands. It creates empty profile directories as needed and
 preserves existing settings. Lua changes take effect on restart.
 
-### Update Review Vim
+### Update ReviewVim
 
 ```sh
 rvim --update      # or: review --update
 ```
 
-Run this from any directory. It checks the **Review Vim installation's**
+Run this from any directory. It checks the **ReviewVim installation's**
 `origin` for the highest stable `vX.Y.Z` tag, prepares that release's pinned
 LazyVim, plugins and tools, then fast-forwards the installation. Restart `rvim`
 afterward. It skips prereleases and untagged commits. A clone without an
@@ -76,9 +73,9 @@ installation.
 The fixture has two feature commits and a separate target-only commit. The
 three changed files should **not** include `target.md`. The errors are deliberate.
 
-## Your own LazyVim profile
+## Optional customization
 
-Review Vim starts with LazyVim and adds the review UI, read-only controls and Git
+ReviewVim starts with LazyVim and adds the review UI, read-only controls and Git
 workflow. No personal config is required. To customize it, use your own
 `~/.config/rvim/`. `nvim` continues to use `~/.config/nvim/`.
 
@@ -91,7 +88,7 @@ workflow. No personal config is required. To customize it, use your own
 └── lazy-lock.json            # versions of personal plugins
 ```
 
-LazyVim loads Review Vim's defaults before your overrides. Edit your files
+LazyVim loads ReviewVim's defaults before your overrides. Edit your files
 with `nvim`, then restart `rvim`. No second `init.lua` is needed.
 `rvim --clean` skips your profile and installed extensions for one
 review. Both config and data paths respect the XDG base directories. Compare
@@ -118,7 +115,7 @@ locked dependencies in `~/.local/share/rvim/review/`.
 Use `rvim --trust` in a project to enable configured language servers.
 
 Opening a review does not install or update plugins. Your own Lua and plugins
-run as editor code. Review Vim ignores checkout-local `.lazy.lua` and
+run as editor code. ReviewVim ignores checkout-local `.lazy.lua` and
 `.nvim.lua` files.
 
 ## Watch an agent work
@@ -133,7 +130,7 @@ This works even when the agent hasn't changed anything yet.
 - The first change opens beside the tree if the code pane is still unused.
   If you're reading a file, it stays open. Press `Tab` to visit the next
   change or `Space re` for the Changes tree.
-- Saved edits reload in open files. About every 1.5 seconds, Review Vim checks
+- Saved edits reload in open files. About every 1.5 seconds, ReviewVim checks
   for additions, removals, renames, reverted changes and updated line counts.
   The next check waits for the previous one to finish. Large repositories may take longer.
 - Recent Activity resets on each commit. The comparison keeps its original
@@ -227,7 +224,7 @@ rvim --side-by-side               # opt into two code panes for this session
 `--base REF` wins over `branch.<name>.reviewBase`, `review.base`, `origin/HEAD`,
 then the first existing `origin/main`, `main`, `origin/master` or `master`.
 For example, `git config --local review.base origin/develop` sets a per-repo
-default. If no default branch is found, Review Vim uses the current `HEAD`
+default. If no default branch is found, ReviewVim uses the current `HEAD`
 to watch local edits. You can browse a new repository before its first
 commit. Reopen it after committing to start watching changes.
 Without a remote source, `rvim` uses local refs and the current checkout.
@@ -252,11 +249,11 @@ accept the same explicit mode flags.
   Select, yank and follow symbols normally. Search prompts and terminal input
   are available. `--edit` has been retired.
 - Read-only mode is enforced in the editor. The integrated terminal, plugins
-  and external tools use your normal macOS permissions and network access.
+  and external tools use your normal permissions and network access.
 - `--trust` is per invocation. It enables configured language servers, linters
   and on-demand project checks. These tools can execute project dependencies
   and config.
-- Use an already prepared checkout. Review Vim never installs packages or
+- Use an already prepared checkout. ReviewVim never installs packages or
   runs lifecycle scripts in your project. For accurate Vue/Nuxt results,
   install project dependencies and generate any required `.nuxt` types
   through your normal trusted setup before opening the review.
@@ -270,7 +267,7 @@ accept the same explicit mode flags.
 
 The default profile uses LazyVim's Tokyo Night theme, Bufferline, Lualine,
 Flash, Noice and Snacks. A Nerd Font is recommended. [Compare the same split in personal LazyVim
-and a customized Review Vim profile](map/comparison.png).
+and a customized ReviewVim profile](map/comparison.png).
 Tree-sitter covers Vue, JS/TS, JSX/TSX, HTML, CSS, SCSS, JSON, YAML, TOML,
 PHP, Blade and Java. The demo loads `review.extras.web` automatically. Import
 it in your own profile to use the same Vue and JS/TS tools in real projects.
@@ -290,7 +287,7 @@ label or press `Space rh` to see the full paths, refs, commits and trust state.
 When reviewing local edits against the same branch, `main (local) → main`
 distinguishes the working files from the committed branch tip.
 
-Review Vim opens the Explorer and editor above Recent Activity and Impact
+ReviewVim opens the Explorer and editor above Recent Activity and Impact
 by default, even in a small terminal. Explorer and Recent Activity share
 the left 30% of the terminal, up to 36 columns. The editor and Impact use
 the rest. Press `Space rd` to toggle the bottom row and automatic previews

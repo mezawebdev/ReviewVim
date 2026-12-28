@@ -1,39 +1,52 @@
-# Install Review Vim on macOS
+# Install ReviewVim
 
-These instructions are for an agent installing Review Vim for the current
-user on an Apple Silicon or Intel Mac. Leave the user's Neovim configuration
-and existing Review Vim settings intact.
+ReviewVim runs on macOS and Linux on x86-64 and ARM64. Detect the system with
+`uname -sm` and follow the matching steps below. You can start on a fresh
+machine. ReviewVim sets up its own LazyVim configuration and plugins.
 
-## 1. Check prerequisites
+## 1. Install missing dependencies
 
-Check for Git, Make, a C compiler, curl, Neovim 0.12+, Node.js with npm,
-ripgrep and fd. Python 3.9+ is needed for updates and remote reviews.
-If the Xcode Command Line Tools are missing, run `xcode-select --install`
-and let the user complete the macOS installer.
+### macOS
 
-With Homebrew available, install only the missing packages from this list.
+Check `xcode-select -p`. If the Command Line Tools are missing, run
+`xcode-select --install` and let the user complete the installer. Use
+[Homebrew](https://brew.sh) for missing packages. If Homebrew is missing,
+ask the user before installing a package manager.
 
 ```sh
 brew install neovim node ripgrep fd python
 ```
 
 Check `nvim --version`. If Homebrew's Neovim is older than 0.12, upgrade it
-with `brew upgrade neovim`. If Homebrew is missing, ask the user before
-installing a package manager.
+with `brew upgrade neovim`.
+
+### Linux
+
+Use a glibc-based distribution. On Ubuntu or Debian, install the missing
+packages from this list.
+
+```sh
+sudo apt update
+sudo apt install build-essential git curl ca-certificates openssl ripgrep fd-find libgomp1 nodejs npm python3
+```
+
+On other distributions, use the equivalent packages, including Make, a C
+compiler and the GNU OpenMP runtime. The installer recognizes both `fd`
+and `fdfind`. If Neovim 0.12 or later is unavailable, the installer downloads
+a verified Linux build into ReviewVim's own dependency directory.
 
 ## 2. Download and install
 
-Check whether `~/.local/bin/rvim` or `~/.local/bin/review` already exists.
-Preserve unrelated commands. If the destination is already a Review Vim
-clone, verify its origin and reuse it. Keep local changes intact.
+Run as the current user. Preserve unrelated commands at `~/.local/bin/rvim`
+and `~/.local/bin/review`. If the destination is already a ReviewVim clone,
+verify its origin and reuse it. Keep local changes intact.
 
 ```sh
 git clone https://github.com/mezawebdev/ReviewVim.git "$HOME/.local/opt/review-vim"
 make -C "$HOME/.local/opt/review-vim" install
 ```
 
-Keep this clone in place. Both commands link to its launcher. The installer
-downloads pinned dependencies and creates a separate `rvim` profile.
+Keep the clone in place. Both commands link to its launcher.
 
 ## 3. Verify the installation
 
@@ -44,11 +57,15 @@ rvim --version
 rvim --help
 ```
 
-Confirm that `rvim` resolves to the installed launcher and the version
-starts with `Review Vim`. macOS also ships `/usr/bin/rvim`, which runs
-restricted Vim. Ensure the user's interactive shell puts `~/.local/bin`
-first. Preserve existing shell settings and avoid duplicate entries.
+Confirm that `rvim` resolves to the installed launcher and reports the
+ReviewVim version. Some systems ship a different `rvim` for restricted Vim.
+Ensure the user's interactive shell puts `~/.local/bin` first. Preserve
+existing shell settings and avoid duplicate entries.
 
 Tell the user which version was installed and how to start a review with
-`rvim .` inside their Git checkout. Remote reviews have additional
-[authentication requirements](docs/guide.md#open-a-github-pr-or-branch).
+`rvim .` inside their Git checkout.
+
+## Existing Neovim installations
+
+ReviewVim uses `~/.config/rvim`. Leave any existing Neovim and LazyVim
+profiles intact. No changes to `~/.config/nvim` are necessary.

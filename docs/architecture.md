@@ -1,17 +1,17 @@
-# Review Vim architecture
+# ReviewVim architecture
 
 The unit of work is a change. A local review already has most of the inputs
 of a remote PR: a checkout, a target, a source commit and a merge base.
 The provider adapter resolves those inputs before handing off to the local editor.
 
 ```text
-macOS terminal                            Native Neovim
+macOS or Linux terminal                   Native Neovim
 PR / MR link → provider API + Git → worktree
                          │
 rvim / review ── checkout + flags ───────► Neovim 0.12+ · NVIM_APPNAME=rvim
-~/.config/rvim ── optional overrides ───► LazyVim → Review Vim → user profile
+~/.config/rvim ── optional overrides ───► LazyVim → ReviewVim → user profile
                                                   │
-nvim ── personal LazyVim                    resolve refs and merge base
+nvim ── optional personal setup             resolve refs and merge base
                                                   │
                                          Git changes + file explorer
                                        ┌──────────┴─────────────────┐
@@ -61,8 +61,9 @@ remote inputs and explicit release updates. Node runs the web preset's language 
 
 ### Distribution and profile
 
-The launcher sets `NVIM_APPNAME=rvim` for the child process and runs the
-`nvim` on `PATH` with `-u <distribution>/nvim/init.lua`. The shared
+The launcher sets `NVIM_APPNAME=rvim` for the child process. On Linux, the
+installer adds a private Neovim build if the system lacks Neovim 0.12+.
+The launcher runs `nvim -u <distribution>/nvim/init.lua`. The shared
 `review.*` modules load directly from that installation. Neovim's
 `stdpath("config")` belongs to the reviewer and may be empty. Plain `nvim`
 continues to load `~/.config/nvim`.
@@ -71,7 +72,7 @@ continues to load `~/.config/nvim`.
    `plugins` namespace. `--demo` also imports `review.extras.web` before any
    user specs. Normal reviews choose servers through the profile.
 2. LazyVim emits `LazyVimOptionsDefaults`, `LazyVimAutocmdsDefaults` and
-   `LazyVimKeymapsDefaults` after loading its own defaults. Review Vim adds
+   `LazyVimKeymapsDefaults` after loading its own defaults. ReviewVim adds
    its settings there; LazyVim then loads the user's `lua/config/*.lua`.
 3. Without `--trust`, the final plugin specs disable nvim-lspconfig and
    nvim-lint even if a profile enables them. Project `.lazy.lua`, `.nvim.lua`,
@@ -87,7 +88,7 @@ at a temporary directory while keeping the pinned distribution available.
 
 Read-only mode applies inside Neovim. Code buffers use `readonly` and
 `nomodifiable`; `nowrite` blocks editor saves. The terminal, plugins and
-trusted tools have ordinary macOS filesystem and network access. Watchers
+trusted tools have ordinary filesystem and network access. Watchers
 reload files changed by other processes. Use snapshots for a fixed revision.
 
 ### Release updates

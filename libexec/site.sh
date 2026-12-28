@@ -5,6 +5,7 @@ bundle=$(
   cd "$app" || exit 1
   inputs=$(/usr/bin/openssl dgst -sha256 -r nvim/lazy-lock.json libexec/site.sh \
     libexec/install.sh libexec/parsers.lua libexec/package.json libexec/package-lock.json) || exit 1
-  printf '%s\n' "$(uname -m)" "$inputs" | /usr/bin/openssl dgst -sha256 -r
+  printf '%s\n' "$(uname -s)" "$(uname -m)" "$inputs" | /usr/bin/openssl dgst -sha256 -r
 )
 export REVIEW_SITE="${XDG_DATA_HOME:-$HOME/.local/share}/rvim/review/${bundle%% *}"
+export PATH="$REVIEW_SITE/nvim/bin:$REVIEW_SITE/bin:$PATH"
