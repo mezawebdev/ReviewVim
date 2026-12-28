@@ -1,5 +1,22 @@
 # Release notes
 
+## v0.3.0
+
+Press `Space rm` to try **Code Rain**, a full-screen view that uses your
+Neovim theme. Text streams move in the background while code snippets
+stay still long enough to read.
+
+- Follow saved edits as they arrive. A ripple marks a change to HEAD.
+- During quiet periods, browse Source, Connections, History and Hotspots
+  with `[` and `]`. Connections finds matching words in other files.
+  Hotspots shows which files changed together over up to 60 recent
+  non-merge commits.
+- Press `Space` to pause, `Tab` to select a file and `Enter` to preview it.
+  Press `Esc` to go back or `Space rm` to return to your review.
+
+Run `rvim --update` from any directory, then restart ReviewVim.
+Use `rvim --version` to verify the installed version.
+
 ## v0.2.0
 
 ReviewVim now supports macOS and glibc-based Linux on x86-64 and ARM64.

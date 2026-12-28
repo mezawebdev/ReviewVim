@@ -405,6 +405,35 @@ Normal yanks and the path commands also send a copy to the host terminal
 using OSC 52. Clipboard support depends on the terminal settings.
 Customize bindings in `~/.config/rvim/lua/config/keymaps.lua`.
 
+<details>
+<summary>One more shortcut for watching an agent work</summary>
+
+Press `Space rm` to toggle **Code Rain**. Background streams use your
+Neovim theme. Recent files glow brighter, frequently changed files move
+faster, and larger patches leave wider trails. Foreground text decodes
+in place, stays still for reading, then dissolves back into the rain.
+
+While **idle**, Code Rain cycles through Source, Connections, History
+and Hotspots. Use `[` and `]` to browse. Connections shows whole-word
+matches for a symbol in other files, excluding Markdown. Test counts
+are matching test files. Hotspots samples up to 60 recent non-merge
+commits. Historical patches show the commit ID, author and age.
+
+**Live** saves take over the foreground for 15 seconds after the latest
+observed edit. New hunks occupy separate spots while space allows.
+Another save at the same file and line updates that spot. When the screen
+fills, the oldest hunk gives way to the newest. A ripple marks a change
+to HEAD. Any process saving a file can trigger the animation.
+Rapid saves can appear together, large edits
+are abbreviated, and binary files and files over 128 KiB are skipped.
+Snapshot reviews stay on the selected revision and its history.
+
+- `Space` pauses or resumes. `Tab` selects a visible file.
+- `Enter` opens a read-only preview. `Esc` returns to the frozen frame.
+- `Esc` resumes paused rain or exits running rain. `q` exits the canvas.
+
+</details>
+
 ## Development
 
 ```sh

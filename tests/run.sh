@@ -62,6 +62,8 @@ run snapshot REVIEW_MODE=snapshot REVIEW_CLEAN=1 REVIEW_TRUST=1 REVIEW_DEMO=1
 run live REVIEW_CLEAN=1 REVIEW_MODE=live REVIEW_TRUST=1
 grep -q 'local work' "$repo/src/Price.vue"
 test -f "$repo/scratch.ts"
+run rain REVIEW_CLEAN=1 REVIEW_WRITER="$repo"
+run rain_snapshot REVIEW_CLEAN=1 REVIEW_MODE=snapshot
 
 # Isolated fixture for Git metadata, unusual paths and a background writer.
 mkdir "$temp/edges"

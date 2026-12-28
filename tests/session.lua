@@ -440,7 +440,136 @@ local function dashboard()
   await("close pair", function() return not layout.current() and splits() == 2 end)
 end
 
+local function rain()
+  await("rain fixture", function() return project() and project().shown and state.path(0) == "src/Price.vue" end)
+  local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  local pos = api.nvim_win_get_cursor(win)
+  local function frame(layer)
+    local text = {}
+    for _, mark in ipairs(api.nvim_buf_get_extmarks(0, -1, 0, -1, { details = true })) do
+      for _, part in ipairs(mark[4].virt_text or {}) do
+        if part[2] and part[2]:match(layer) then text[#text + 1] = part[1] end
+      end
+    end
+    return table.concat(text, "\n")
+  end
+  local function position(group, needle)
+    for _, mark in ipairs(api.nvim_buf_get_extmarks(0, -1, 0, -1, { details = true })) do
+      for _, part in ipairs(mark[4].virt_text or {}) do
+        if part[2] == group and part[1]:find(needle, 1, true) then
+          return { mark[2], mark[4].virt_text_win_col }
+        end
+      end
+    end
+    error("Missing foreground text: " .. needle)
+  end
+  press("<Space>rm")
+  local canvas = api.nvim_get_current_buf()
+  assert(vim.bo.filetype == "review-rain" and not vim.bo.modifiable and splits() == 4)
+  local first = frame("^Rain%d")
+  assert(first:find("CODE RAIN") and frame("^RainFile") == "")
+  await("moving streams", function() return first ~= frame("^Rain%d") end)
+  local function check_colors()
+    local ns = api.nvim_get_namespaces()["review.rain"]
+    local function hl(namespace, name)
+      return api.nvim_get_hl(namespace, { name = name, link = false })
+    end
+    assert(hl(ns, "Rain7Function").fg == hl(0, "Function").fg)
+    assert(hl(ns, "Rain1Function").fg ~= hl(ns, "Rain7Function").fg)
+    assert(hl(ns, "RainAdded").fg == hl(0, "Normal").fg)
+    assert(hl(ns, "RainAdded").bg == hl(0, "CodeDiffLineInsert").bg)
+    assert(hl(ns, "RainRemoved").bg == hl(0, "CodeDiffLineDelete").bg)
+  end
+  check_colors()
+  await("function snippet", function() return frame("^RainIdleCode"):find("function price", 1, true) end)
+  assert(frame("^RainIdleType"):match("SOURCE%s*$"))
+  assert(frame("^RainIdleMeta"):find("matching file"))
+  local anchor, streams = position("RainIdleFile", "src/money.ts"), frame("^Rain%d")
+  vim.wait(720)
+  assert(vim.deep_equal(anchor, position("RainIdleFile", "src/money.ts")))
+  assert(streams ~= frame("^Rain%d"), "background stopped behind the discovery")
+  press("]")
+  await("connections", function() return frame("^RainIdleLink"):find("src/cart.ts", 1, true) end)
+  assert(frame("^RainIdleType"):match("CONNECTIONS%s*$"))
+  press("<Space>")
+  local frozen = frame("^Rain")
+  assert(frozen:find("PAUSED") and frame("^RainFocus"):find("src/money.ts", 1, true))
+  vim.wait(230)
+  assert(frame("^Rain") == frozen)
+  press("<Tab>")
+  assert(not frame("^RainFocus"):find("src/money.ts", 1, true))
+  press("<CR>")
+  await("inspect match", function() return api.nvim_get_current_buf() ~= canvas and vim.bo.readonly end)
+  assert_audit(api.nvim_get_current_buf())
+  assert(api.nvim_get_current_line():find("price", 1, true))
+  press("<Esc>")
+  assert(api.nvim_get_current_buf() == canvas and frame("^Rain"):find("PAUSED"))
+  press("<Esc>]")
+  await("past commit", function()
+    return frame("^RainIdleNew"):find("Intl", 1, true) and frame("^RainIdleOld"):find("toFixed", 1, true)
+  end)
+  assert(frame("^RainIdleType"):find("HISTORY") and frame("^RainFile") == "")
+  press("<CR>")
+  await("historical preview", function() return vim.bo.readonly and api.nvim_get_current_line():find("Intl") end)
+  press("<Esc><Esc>]")
+  await("co-changes", function() return frame("^RainIdleLink"):find("×") end)
+  assert(frame("^RainIdleType"):find("HOTSPOT") and frame("^RainIdleMeta"):find("2 changes"))
+  if state.snapshot then
+    assert(not state.on_scan and not first:find("LIVE"))
+    vim.cmd.colorscheme("tokyonight-day")
+    check_colors()
+    press("q")
+    assert(api.nvim_get_current_win() == win)
+    return
+  end
+  assert(vim.uv.fs_realpath(vim.env.REVIEW_WRITER) == state.root)
+  assert(state.on_scan and first:find("IDLE"))
+  local function save(path, lines)
+    assert(vim.fn.writefile(lines, path .. ".tmp") == 0)
+    assert(vim.fn.rename(path .. ".tmp", path) == 0)
+  end
+  save("scratch.ts", { "price()", "const a = 42" })
+  save("tsconfig.json", { "{}" })
+  await("new hunks only", function()
+    return frame("^RainAdded"):find("const a = 42", 1, true) and frame("^RainAdded"):find("{}", 1, true)
+  end)
+  assert(frame("^Rain"):find("LIVE") and frame("^RainIdleType") == "")
+  assert(not frame("^RainAdded"):find("price()", 1, true))
+  assert(frame("^RainFile"):find("scratch.ts:2", 1, true))
+  local first_save = position("RainFile", "scratch.ts:2")
+  local other_save = position("RainFile", "tsconfig.json:1")
+  assert(not vim.deep_equal(first_save, other_save))
+  press("<Space>")
+  local before = frame("^Rain")
+  local previous = state.by_path["scratch.ts"]
+  save("scratch.ts", { "price()", "const a = 43" })
+  await("save while paused", function() return state.by_path["scratch.ts"] ~= previous end)
+  assert(frame("^Rain") == before)
+  press("<Esc>")
+  await("second save", function()
+    return frame("^RainRemoved"):find("const a = 42", 1, true) and frame("^RainAdded"):find("const a = 43", 1, true)
+  end)
+  assert(vim.deep_equal(first_save, position("RainFile", "scratch.ts:2")))
+  assert(vim.deep_equal(other_save, position("RainFile", "tsconfig.json:1")))
+  -- An empty commit moves HEAD without changing the active diff.
+  local commit = vim.system({ "git", "commit", "--allow-empty", "-qm", "Rain fixture" }, { cwd = state.root }):wait()
+  assert(commit.code == 0, commit.stderr)
+  await("commit ripple", function() return frame("^Rain4Normal"):find("HEAD  ", 1, true) end)
+  vim.o.columns = 48
+  api.nvim_exec_autocmds("VimResized", {})
+  await("rain resize", function() return api.nvim_win_get_width(0) == 48 end)
+  press("<Esc>")
+  assert(not state.on_scan and not state.on_head and not api.nvim_buf_is_valid(canvas))
+  assert(splits() == 4 and api.nvim_get_current_win() == win and api.nvim_get_current_buf() == buf)
+  assert(vim.deep_equal(api.nvim_win_get_cursor(win), pos))
+  press("<Space>rm")
+  assert(frame("^RainFile") == "")
+  press("<Space>rm")
+  assert(not state.on_scan and api.nvim_get_current_win() == win)
+end
+
 local function check()
+  if case == "rain" or case == "rain_snapshot" then return rain() end
   if case:find("^dashboard") then return dashboard() end
   if case == "resize" then
     local dashboard = require("review.dashboard")
@@ -507,6 +636,11 @@ local function check()
     end)
     assert(require("review.dashboard").current() and splits() == 4)
     assert(vim.o.columns == 80 and #state.files == 0 and state.branch == "trunk")
+    local explorer = api.nvim_get_current_win()
+    press("<Space>rm")
+    assert(vim.bo.filetype == "review-rain")
+    press("q")
+    assert(api.nvim_get_current_win() == explorer and not state.on_scan)
     select_project_file("README.md")
     assert(state.path(0) == "README.md" and vim.fn.getline(1) == "Project overview" and not marked(0))
     assert_audit(0)

@@ -8,7 +8,7 @@ local function markdown(path)
   return path and path:lower():sub(-3) == ".md"
 end
 
-local function is_test(path)
+function M.is_test(path)
   local lower = "/" .. path:lower()
   return lower:find("/tests?/") or lower:find("/specs?/") or lower:find("/__tests__/")
     or lower:find("[._]test%.") or lower:find("%.spec%.") or lower:find("/test_")
@@ -21,7 +21,7 @@ local function render(panel, results, source, truncated, timed_out, file)
   if file then labels[2], labels[4] = "Possible references", "Imports in this file" end
   for _, hit in ipairs(results) do
     local key = hit.path .. ":" .. hit.line .. ":" .. hit.col
-    local group = hit.group or (is_test(hit.path) and 3 or 2)
+    local group = hit.group or (M.is_test(hit.path) and 3 or 2)
     if not seen[key] then
       seen[key] = true
       if not file or hit.path ~= file.path then files[hit.path] = true end

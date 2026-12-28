@@ -50,6 +50,9 @@ nvim ── optional personal setup             resolve refs and merge base
 | `nvim/lua/review/impact.lua` | Group project references and outgoing calls or search the displayed revision with Git. |
 | `nvim/lua/review/reference.lua` | Preview a file reference in a temporary read-only window at the matching line. |
 | `nvim/lua/review/dashboard.lua` | Manage per-tab bottom splits, Explorer previews and Blast Radius updates. |
+| `nvim/lua/review/rain.lua`, `rain_feed.lua` | Animate project text, compare successive saves in memory and handle pause, selection and preview while Code Rain is open. |
+| `nvim/lua/review/rain_cards.lua` | Position stationary discoveries and live hunks, animate their text and dim nearby background streams. |
+| `nvim/lua/review/rain_insights.lua` | Sample source, whole-word matches, historical patches and commit co-occurrence with bounded asynchronous Git reads. |
 | `nvim/lua/review/panel.lua` | Shared navigation and selection in floating and pinned review windows. |
 | `nvim/lua/review/tools.lua` | Web preset's server settings, working-file lint and asynchronous type checks. |
 | `nvim/lua/review/ui.lua`, `keys.lua` | Pane labels, status, review guide and configurable keys. |

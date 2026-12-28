@@ -53,8 +53,13 @@ local function ready(err, files, activity_head, edits)
     by_path[file.path] = files[i]
   end
   if started and M.watch then diff.checktime() end
-  if M.watch then require("review.activity").update(M, activity_head, edits) end
+  if M.watch then
+    require("review.activity").update(M, activity_head, edits)
+    if M.on_head and activity_head ~= M.activity_head then M.on_head(activity_head) end
+    M.activity_head = activity_head
+  end
   if started and not changed then return end
+  if M.on_scan then M.on_scan(files, by_path, not started) end
   M.files, M.by_path = files, by_path
   M.status = nil
   require("review.decorations").index(files)

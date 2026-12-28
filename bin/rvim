@@ -31,7 +31,7 @@ EOF
 
 base='' mode=auto trust=0 layout='' demo=0 remote='' branch='' target='' name='' expected=''
 if [ "${1:-}" = --version ]; then
-  printf '%s\n' 'ReviewVim 0.2.0'
+  printf '%s\n' 'ReviewVim 0.3.0'
   exit 0
 fi
 script=$0
