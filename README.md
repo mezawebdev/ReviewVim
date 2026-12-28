@@ -7,8 +7,6 @@
 ReviewVim is a standalone, read-only Neovim distribution for code review on
 macOS and Linux. Follow local edits as files are saved, review GitHub pull
 requests, and preview references in Blast Radius without leaving the diff.
-[GitLab and Azure Repos (Azure DevOps)](docs/guide.md#open-a-gitlab-merge-request-or-azure-devops-pull-request)
-support is experimental.
 
 ![ReviewVim showing an inline diff in money.ts alongside the Explorer, Recent activity, and Blast Radius panels](docs/screenshots/dashboard.png)
 
@@ -79,8 +77,9 @@ rvim --version
 Run `rvim .` in your Git checkout. Highlight a file to preview it, press
 `Tab` for the next change, or use `Space rh` for help. Quit with `Space qq`.
 
-For [GitHub reviews](docs/guide.md#open-a-github-pr-or-branch), install the
-[GitHub CLI](https://cli.github.com/) and run `gh auth login` first.
+- For [GitHub reviews](docs/guide.md#open-a-github-pr-or-branch), install the
+  [GitHub CLI](https://cli.github.com/) and run `gh auth login` first.
+- Support for [GitLab and Azure Repos (Azure DevOps)](docs/guide.md#open-a-gitlab-merge-request-or-azure-devops-pull-request) is experimental.
 
 ### Already use Neovim?
 
